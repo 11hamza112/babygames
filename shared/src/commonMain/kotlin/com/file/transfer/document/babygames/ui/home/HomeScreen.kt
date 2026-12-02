@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.file.transfer.document.babygames.model.LEVEL_COUNT
 import com.file.transfer.document.babygames.model.GameCategory
 import com.file.transfer.document.babygames.i18n.LocalLanguage
 import com.file.transfer.document.babygames.i18n.tr
@@ -230,7 +231,7 @@ private fun GameCard(
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "⭐ $stars",
+                text = "⭐ $stars/$LEVEL_COUNT",
                 modifier = Modifier
                     .align(Alignment.End)
                     .background(Color.White.copy(alpha = 0.3f), RoundedCornerShape(50))

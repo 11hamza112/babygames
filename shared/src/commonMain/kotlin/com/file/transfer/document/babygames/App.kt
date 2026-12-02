@@ -26,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.file.transfer.document.babygames.model.GameCategory
+import com.file.transfer.document.babygames.model.LEVEL_COUNT
+import com.file.transfer.document.babygames.ui.levels.LevelsScreen
 import com.file.transfer.document.babygames.model.CartoonChannel
 import com.file.transfer.document.babygames.model.CartoonRepository
 import com.file.transfer.document.babygames.platform.rememberVideoPreloader
@@ -56,6 +58,17 @@ import com.file.transfer.document.babygames.ui.theme.BabyTheme
 
 private const val KEY_LANGUAGE = "language"
 private const val KEY_SOUND = "sound"
+
+private fun progressKey(gameId: String) = "done:$gameId"
+
+/** What the main area shows: the tabs, a game's level map, or a level being played. */
+private data class Screen(val game: String?, val level: Int?) {
+    val depth get() = when {
+        game == null -> 0
+        level == null -> 1
+        else -> 2
+    }
+}
 
 @Composable
 @Preview
@@ -98,20 +111,31 @@ fun App() {
         var choosingLanguage by rememberSaveable { mutableStateOf(false) }
         val firstRun = languageCode == null
 
-        // Stars earned per game id (one per completed round / win) for this session.
-        val stars = remember { mutableStateMapOf<String, Int>() }
+        // Levels finished per game id, saved on the device so children continue where they were.
+        val allGameIds = remember { MiniGame.entries.map { it.id } + GameCategory.entries.map(::dragGameId) }
+        val progress = remember {
+            mutableStateMapOf<String, Int>().apply {
+                allGameIds.forEach { id -> store.getString(progressKey(id))?.toIntOrNull()?.let { put(id, it) } }
+            }
+        }
         var tabName by rememberSaveable { mutableStateOf(MainTab.Games.name) }
         val tab = MainTab.valueOf(tabName)
         // The open game, e.g. "drag:Colors", "memory" or "balloons"; null shows the tabs.
         var activity by rememberSaveable { mutableStateOf<String?>(null) }
+        // The level being played inside [activity]; null shows that game's level map.
+        var playingLevel by rememberSaveable { mutableStateOf<Int?>(null) }
 
-        fun award(id: String) {
-            stars[id] = (stars[id] ?: 0) + 1
+        fun completeLevel(id: String, level: Int) {
+            if (level > (progress[id] ?: 0)) {
+                progress[id] = level
+                store.putString(progressKey(id), level.toString())
+            }
         }
 
         PlatformBackHandler(enabled = splashDone && !firstRun && (choosingLanguage || activity != null || tab != MainTab.Games)) {
             when {
                 choosingLanguage -> choosingLanguage = false
+                playingLevel != null -> playingLevel = null
                 activity != null -> activity = null
                 else -> tabName = MainTab.Games.name
             }
@@ -147,17 +171,18 @@ fun App() {
                     )
                 }
             } else AnimatedContent(
-                targetState = activity,
+                targetState = Screen(activity, playingLevel),
                 transitionSpec = {
-                    if (targetState != null) {
+                    if (targetState.depth >= initialState.depth) {
                         (slideInHorizontally { it } + fadeIn()) togetherWith (slideOutHorizontally { -it / 3 } + fadeOut())
                     } else {
                         (slideInHorizontally { -it / 3 } + fadeIn()) togetherWith (slideOutHorizontally { it } + fadeOut())
                     }
                 },
                 label = "screen",
-            ) { open ->
-                val close = { activity = null }
+            ) { screen ->
+                val open = screen.game
+                val level = screen.level
                 when {
                     open == null -> MainTabs(
                         tab = tab,
@@ -167,7 +192,7 @@ fun App() {
                                 speaker.speak(it.label)
                             }
                         },
-                        stars = stars,
+                        stars = progress,
                         soundOn = soundOn,
                         onToggleSound = {
                             soundOn = !soundOn
@@ -175,24 +200,51 @@ fun App() {
                             if (soundOn) tts.speak(tr("Sound on", language), language.ttsTag)
                         },
                         onOpen = { id ->
+                            playingLevel = null
                             activity = id
                         },
                         onLanguage = { choosingLanguage = true },
                     )
 
-                    open == MiniGame.Memory.id -> MemoryGameScreen(onBack = close, onWin = { award(open) })
-                    open == MiniGame.Balloons.id -> BalloonPopScreen(onBack = close, onWin = { award(open) })
-
-                    else -> {
+                    level == null -> {
+                        val mini = MiniGame.entries.firstOrNull { it.id == open }
                         val category = GameCategory.entries.firstOrNull { dragGameId(it) == open }
-                        if (category == null) {
+                        if (mini == null && category == null) {
                             LaunchedEffect(open) { activity = null }
                         } else {
-                            GameScreen(
-                                category = category,
-                                onBack = close,
-                                onRoundComplete = { award(open) },
+                            LevelsScreen(
+                                title = mini?.title ?: category!!.title,
+                                emoji = mini?.emoji ?: category!!.emoji,
+                                startColor = mini?.startColor ?: category!!.startColor,
+                                endColor = mini?.endColor ?: category!!.endColor,
+                                completed = progress[open] ?: 0,
+                                onBack = { activity = null },
+                                onPlay = { playingLevel = it },
                             )
+                        }
+                    }
+
+                    else -> {
+                        val back = { playingLevel = null }
+                        val complete = { completeLevel(open, level) }
+                        val next: (() -> Unit)? = if (level < LEVEL_COUNT) ({ playingLevel = level + 1 }) else null
+                        val category = GameCategory.entries.firstOrNull { dragGameId(it) == open }
+                        when {
+                            open == MiniGame.Memory.id ->
+                                MemoryGameScreen(level = level, onBack = back, onWin = complete, onNextLevel = next)
+
+                            open == MiniGame.Balloons.id ->
+                                BalloonPopScreen(level = level, onBack = back, onWin = complete, onNextLevel = next)
+
+                            category != null -> GameScreen(
+                                category = category,
+                                level = level,
+                                onBack = back,
+                                onLevelComplete = complete,
+                                onNextLevel = next,
+                            )
+
+                            else -> LaunchedEffect(open) { activity = null }
                         }
                     }
                 }

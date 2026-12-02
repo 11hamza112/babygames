@@ -98,15 +98,17 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-const val ROUNDS_PER_GAME = 5
+import com.file.transfer.document.babygames.model.forLevel
 
 private val praises = listOf("Great job!", "Well done!", "Awesome!", "Super star!", "You did it!", "Amazing!")
 
 @Composable
 fun GameScreen(
     category: GameCategory,
+    level: Int,
     onBack: () -> Unit,
-    onRoundComplete: () -> Unit,
+    onLevelComplete: () -> Unit,
+    onNextLevel: (() -> Unit)?,
 ) {
     val speaker = LocalSpeaker.current
     val language = LocalLanguage.current
@@ -118,20 +120,22 @@ fun GameScreen(
     )
 
     BoxWithConstraints(Modifier.fillMaxSize().background(background)) {
-        // Tablets get an extra pair per round; phones keep it to three big, easy targets.
-        val pairCount = if (minOf(maxWidth, maxHeight) >= 600.dp) 4 else 3
+        // Boards grow with the level; phones top out at four pairs so cards stay big.
+        val maxPairs = if (minOf(maxWidth, maxHeight) >= 600.dp) 5 else 4
+        val rounds = remember(level, maxPairs) { RoundGenerator.forLevel(category, level, maxPairs) }
+        val totalRounds = rounds.size
         val compact = maxWidth < 600.dp || maxHeight < 480.dp
 
-        var roundIndex by remember { mutableIntStateOf(0) }
+        var roundIndex by remember(level) { mutableIntStateOf(0) }
         var roundSerial by remember { mutableIntStateOf(0) }
-        var round by remember(pairCount) { mutableStateOf(RoundGenerator.generate(category, pairCount)) }
+        val round = rounds[roundIndex.coerceIn(0, totalRounds - 1)]
         val matched = remember(round) { mutableStateListOf<String>() }
         val targetBounds = remember(round) { mutableStateMapOf<String, Rect>() }
         val shakes = remember(round) { mutableStateMapOf<String, Int>() }
         var hoverId by remember(round) { mutableStateOf<String?>(null) }
         var celebrate by remember(round) { mutableStateOf(false) }
         val praise = remember(round) { praises.random() }
-        val isFinalRound = roundIndex >= ROUNDS_PER_GAME - 1
+        val isFinalRound = roundIndex >= totalRounds - 1
         val completedRounds = roundIndex + if (celebrate) 1 else 0
 
         LaunchedEffect(round) {
@@ -160,29 +164,32 @@ fun GameScreen(
                 scope.launch {
                     delay(1100)
                     celebrate = true
-                    speaker.speak(if (isFinalRound) "Hooray! You finished the game!" else praise)
-                    onRoundComplete()
+                    if (isFinalRound) {
+                        speaker.speak(trf("Level %1 complete!", language, level.toString()))
+                        onLevelComplete()
+                    } else {
+                        speaker.speak(praise)
+                    }
                 }
             }
             return true
         }
 
-        fun startRound(next: Round, index: Int) {
+        fun startRound(index: Int) {
             roundIndex = index
             roundSerial++
-            round = next
         }
 
         FloatingBubbles(Modifier.fillMaxSize(), count = 8)
 
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-            GameTopBar(category, completedRounds, ROUNDS_PER_GAME, compact, onBack)
+            GameTopBar(category, level, completedRounds, totalRounds, compact, onBack)
             InstructionBanner(
                 text = tr(category.instruction),
                 compact = compact,
                 onSpeak = { speaker.speak(category.instruction) },
             )
-            key(roundSerial, pairCount) {
+            key(roundSerial, level) {
                 PlayBoard(
                     round = round,
                     matched = matched,
@@ -205,10 +212,12 @@ fun GameScreen(
         CelebrationOverlay(
             visible = celebrate,
             isFinal = isFinalRound,
+            level = level,
             praise = praise,
             accent = category.startColor,
-            onNext = { startRound(RoundGenerator.generate(category, pairCount, exclude = round.ids), roundIndex + 1) },
-            onReplay = { startRound(RoundGenerator.generate(category, pairCount, exclude = round.ids), 0) },
+            onNext = { startRound(roundIndex + 1) },
+            onNextLevel = onNextLevel,
+            onReplay = { startRound(0) },
             onHome = onBack,
         )
     }
@@ -217,6 +226,7 @@ fun GameScreen(
 @Composable
 private fun GameTopBar(
     category: GameCategory,
+    level: Int,
     completed: Int,
     total: Int,
     compact: Boolean,
@@ -231,7 +241,7 @@ private fun GameTopBar(
         }
         Spacer(Modifier.width(12.dp))
         Text(
-            text = "${category.emoji} ${tr(category.title)}",
+            text = "${category.emoji} ${trf("Level %1", level.toString())}",
             modifier = Modifier.weight(1f),
             color = category.startColor.darken(0.3f),
             fontSize = if (compact) 24.sp else 34.sp,
@@ -584,9 +594,11 @@ private fun ItemBubble(visual: Visual, dim: Dp, lifted: Boolean) {
 private fun CelebrationOverlay(
     visible: Boolean,
     isFinal: Boolean,
+    level: Int,
     praise: String,
     accent: Color,
     onNext: () -> Unit,
+    onNextLevel: (() -> Unit)?,
     onReplay: () -> Unit,
     onHome: () -> Unit,
 ) {
@@ -628,7 +640,7 @@ private fun CelebrationOverlay(
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    text = tr(if (isFinal) "You finished every round!" else "Ready for the next one?"),
+                    text = if (isFinal) trf("Level %1 complete!", level.toString()) else tr("Ready for the next one?"),
                     color = BabyColors.InkSoft,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
@@ -638,13 +650,17 @@ private fun CelebrationOverlay(
                 PoppingStars()
                 Spacer(Modifier.height(16.dp))
                 if (isFinal) {
-                    BabyButton(tr("Play again"), BabyColors.Leaf, onReplay)
+                    if (onNextLevel != null) {
+                        BabyButton("${tr("Next level")}  ➜", BabyColors.Leaf, onNextLevel)
+                        Spacer(Modifier.height(10.dp))
+                    }
+                    BabyButton(tr("Play again"), if (onNextLevel != null) BabyColors.Sun.darken(0.15f) else BabyColors.Leaf, onReplay)
                     Spacer(Modifier.height(10.dp))
-                    BabyButton(tr("Home"), BabyColors.Ocean, onHome)
+                    BabyButton(tr("Levels"), BabyColors.Ocean, onHome)
                 } else {
                     BabyButton("${tr("Next")}  ➜", BabyColors.Leaf, onNext)
                     Spacer(Modifier.height(10.dp))
-                    BabyButton(tr("Home"), BabyColors.Ocean, onHome)
+                    BabyButton(tr("Levels"), BabyColors.Ocean, onHome)
                 }
             }
         }

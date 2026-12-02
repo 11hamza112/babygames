@@ -74,16 +74,9 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 
-private const val POP_GOAL = 10
 private const val POP_ANIM_MS = 380L
 
 private data class PopOption(val label: String, val speech: String, val color: Color?)
-
-enum class PopMode(val title: String, val emoji: String) {
-    Letters("ABC", "🔤"),
-    Numbers("123", "🔢"),
-    Colors("Colors", "🎨"),
-}
 
 private val popColors = listOf(
     PopOption("", "Red", Color(0xFFFF3B3B)),
@@ -95,11 +88,22 @@ private val popColors = listOf(
     PopOption("", "Pink", Color(0xFFFF6FB5)),
 )
 
-private fun optionsFor(mode: PopMode): List<PopOption> = when (mode) {
-    // A handful of letters per game keeps the target easy to spot.
-    PopMode.Letters -> ('A'..'Z').shuffled().take(5).map { PopOption("$it", "the letter %1", null) }
-    PopMode.Numbers -> (1..9).shuffled().take(5).map { PopOption("$it", "number %1", null) }
-    PopMode.Colors -> popColors.shuffled().take(5)
+private fun letters(range: CharRange) = range.map { PopOption("$it", "the letter %1", null) }
+private fun numbers(range: IntRange) = range.map { PopOption("$it", "number %1", null) }
+private fun colors(vararg names: String) = popColors.filter { it.speech in names }
+
+/** What each level asks for: new things every level, more balloons to pop and faster floating. */
+private class PopLevel(val options: List<PopOption>, val goal: Int, val floatMillis: Long)
+
+private fun popLevel(level: Int): PopLevel = when (level) {
+    1 -> PopLevel(colors("Red", "Yellow", "Blue"), goal = 5, floatMillis = 8000)
+    2 -> PopLevel(numbers(1..3), goal = 6, floatMillis = 7800)
+    3 -> PopLevel(letters('A'..'D'), goal = 6, floatMillis = 7600)
+    4 -> PopLevel(colors("Green", "Orange", "Purple", "Pink"), goal = 7, floatMillis = 7200)
+    5 -> PopLevel(numbers(4..7), goal = 8, floatMillis = 7000)
+    6 -> PopLevel(letters('E'..'J'), goal = 8, floatMillis = 6600)
+    7 -> PopLevel(letters('K'..'R'), goal = 9, floatMillis = 6200)
+    else -> PopLevel(letters('S'..'Z').shuffled().take(3) + numbers(8..9) + colors("Red", "Blue"), goal = 10, floatMillis = 5800)
 }
 
 private data class Balloon(
@@ -116,12 +120,10 @@ private val balloonAccent = Color(0xFFFF6B6B)
 
 /** Balloons float up; the child pops the one the voice asks for. */
 @Composable
-fun BalloonPopScreen(onBack: () -> Unit, onWin: () -> Unit) {
+fun BalloonPopScreen(level: Int, onBack: () -> Unit, onWin: () -> Unit, onNextLevel: (() -> Unit)?) {
     val speaker = LocalSpeaker.current
     val language = LocalLanguage.current
     val haptics = LocalHapticFeedback.current
-    var modeName by rememberSaveable { mutableStateOf(PopMode.Letters.name) }
-    val mode = PopMode.valueOf(modeName)
     var serial by remember { mutableIntStateOf(0) }
 
     BoxWithConstraints(
@@ -132,8 +134,10 @@ fun BalloonPopScreen(onBack: () -> Unit, onWin: () -> Unit) {
         val compact = maxWidth < 600.dp || maxHeight < 480.dp
         val areaW = maxWidth
         val areaH = maxHeight
-        key(mode, serial) {
-            val options = remember { optionsFor(mode) }
+        key(level, serial) {
+            val plan = remember { popLevel(level) }
+            val options = plan.options
+            val goal = plan.goal
             var target by remember { mutableStateOf(options.random()) }
             var score by remember { mutableIntStateOf(0) }
             var won by remember { mutableStateOf(false) }
@@ -178,7 +182,7 @@ fun BalloonPopScreen(onBack: () -> Unit, onWin: () -> Unit) {
                                     color = option.color ?: BabyColors.playful.random(),
                                     x = x,
                                     born = t,
-                                    duration = (7200L - score * 250L).coerceAtLeast(4200L),
+                                    duration = (plan.floatMillis - score * 150L).coerceAtLeast(3800L),
                                     swayPhase = Random.nextFloat() * 6f,
                                 ),
                             )
@@ -193,9 +197,9 @@ fun BalloonPopScreen(onBack: () -> Unit, onWin: () -> Unit) {
                     popped[b.id] = now
                     score++
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    if (score >= POP_GOAL) {
+                    if (score >= goal) {
                         won = true
-                        speaker.speak("Hooray! You popped them all!")
+                        speaker.speak(trf("Level %1 complete!", language, level.toString()))
                         onWin()
                     } else {
                         val next = if (options.size > 1 && Random.nextFloat() < 0.6f) options.filter { it != target }.random() else target
@@ -230,33 +234,25 @@ fun BalloonPopScreen(onBack: () -> Unit, onWin: () -> Unit) {
 
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 ActivityTopBar(
-                    title = "🎈 " + tr("Balloon Pop"),
+                    title = "🎈 " + trf("Level %1", level.toString()),
                     color = balloonAccent,
                     compact = compact,
                     onBack = onBack,
-                    badge = "🎈 $score/$POP_GOAL",
+                    badge = "🎈 $score/$goal",
                 )
                 TargetBanner(target = target, compact = compact, onSpeak = { prompt() })
                 Spacer(Modifier.weight(1f))
-                ModePicker(
-                    selected = mode,
-                    onSelect = {
-                        if (it != mode) {
-                            modeName = it.name
-                            speaker.speak(it.title)
-                        }
-                    },
-                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp),
-                )
             }
 
             WinOverlay(
                 visible = won,
                 title = tr("Pop-tastic!"),
-                subtitle = trf("You popped %1 balloons!", POP_GOAL.toString()),
+                subtitle = trf("You popped %1 balloons!", goal.toString()),
                 accent = balloonAccent,
                 onReplay = { serial++ },
                 onHome = onBack,
+                onNext = onNextLevel,
+                homeLabel = "Levels",
             )
         }
     }
@@ -305,30 +301,6 @@ private fun TargetBanner(target: PopOption, compact: Boolean, onSpeak: () -> Uni
             RoundIconButton(onClick = onSpeak, dim = if (compact) 44.dp else 54.dp, background = BabyColors.Sun) {
                 Text("🔊", fontSize = if (compact) 20.sp else 24.sp)
             }
-        }
-    }
-}
-
-@Composable
-private fun ModePicker(selected: PopMode, onSelect: (PopMode) -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier
-            .background(Color.White.copy(alpha = 0.85f), RoundedCornerShape(50))
-            .padding(6.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        PopMode.entries.forEach { m ->
-            val on = m == selected
-            Text(
-                "${m.emoji} ${tr(m.title)}",
-                modifier = Modifier
-                    .background(if (on) balloonAccent else Color.Transparent, RoundedCornerShape(50))
-                    .clickable(remember { MutableInteractionSource() }, indication = null) { onSelect(m) }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                color = if (on) Color.White else BabyColors.Ink,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.ExtraBold,
-            )
         }
     }
 }

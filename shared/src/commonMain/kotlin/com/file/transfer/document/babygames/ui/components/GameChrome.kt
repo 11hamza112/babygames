@@ -93,6 +93,8 @@ fun WinOverlay(
     accent: Color,
     onReplay: () -> Unit,
     onHome: () -> Unit,
+    onNext: (() -> Unit)? = null,
+    homeLabel: String = "Home",
 ) {
     AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut()) {
         Box(
@@ -144,9 +146,13 @@ fun WinOverlay(
                     }
                 }
                 Spacer(Modifier.height(16.dp))
-                BabyButton(tr("Play again"), BabyColors.Leaf, onReplay)
+                if (onNext != null) {
+                    BabyButton("${tr("Next level")}  ➜", BabyColors.Leaf, onNext)
+                    Spacer(Modifier.height(10.dp))
+                }
+                BabyButton(tr("Play again"), if (onNext != null) BabyColors.Sun.darken(0.15f) else BabyColors.Leaf, onReplay)
                 Spacer(Modifier.height(10.dp))
-                BabyButton(tr("Home"), BabyColors.Ocean, onHome)
+                BabyButton(tr(homeLabel), BabyColors.Ocean, onHome)
             }
         }
     }

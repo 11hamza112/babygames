@@ -355,11 +355,15 @@ object RoundGenerator {
         val count = pairCount.coerceIn(1, all.size)
         val fresh = all.filter { it.id !in exclude }
         val source = if (fresh.size >= count) fresh else all
-        val chosen = source.shuffled(random).take(count)
+        return arrange(source.shuffled(random).take(count), random)
+    }
+
+    /** Shuffles [chosen] into targets and items so no item lines up with its own target. */
+    fun arrange(chosen: List<MatchPair>, random: Random = Random.Default): Round {
         val targets = chosen.shuffled(random)
         var items = chosen.shuffled(random)
         var attempts = 0
-        while (count > 1 && items.zip(targets).any { (a, b) -> a.id == b.id } && attempts < 30) {
+        while (chosen.size > 1 && items.zip(targets).any { (a, b) -> a.id == b.id } && attempts < 30) {
             items = chosen.shuffled(random)
             attempts++
         }

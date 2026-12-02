@@ -69,6 +69,12 @@ internal object Translations {
         "Ready for the next one?" to "¿Listo para el siguiente?|Prêt pour la suite ?|Bereit für die nächste?|Pronto para a próxima?|مستعد للجولة التالية؟|اگلے کے لیے تیار؟|अगले के लिए तैयार?|准备好下一关了吗？|Sıradakine hazır mısın?|Siap untuk berikutnya?|Готов к следующему?",
         "Play again" to "Jugar otra vez|Rejouer|Nochmal spielen|Jogar de novo|العب مجددًا|دوبارہ کھیلیں|फिर से खेलो|再玩一次|Tekrar oyna|Main lagi|Играть снова",
         "Home" to "Inicio|Accueil|Start|Início|الرئيسية|ہوم|होम|主页|Ana sayfa|Beranda|Домой",
+        "Level %1" to "Nivel %1|Niveau %1|Level %1|Nível %1|المستوى %1|لیول %1|स्तर %1|第%1关|Seviye %1|Level %1|Уровень %1",
+        "Levels" to "Niveles|Niveaux|Level|Níveis|المستويات|لیولز|स्तर|关卡|Seviyeler|Level|Уровни",
+        "Next level" to "Siguiente nivel|Niveau suivant|Nächstes Level|Próximo nível|المستوى التالي|اگلا لیول|अगला स्तर|下一关|Sonraki seviye|Level berikutnya|Следующий уровень",
+        "Level %1 complete!" to "¡Nivel %1 completado!|Niveau %1 terminé !|Level %1 geschafft!|Nível %1 concluído!|اكتمل المستوى %1!|لیول %1 مکمل!|स्तर %1 पूरा!|第%1关完成！|Seviye %1 tamamlandı!|Level %1 selesai!|Уровень %1 пройден!",
+        "Finish level %1 first!" to "¡Primero termina el nivel %1!|Termine d'abord le niveau %1 !|Schaffe zuerst Level %1!|Termine o nível %1 primeiro!|أنهِ المستوى %1 أولاً!|پہلے لیول %1 مکمل کریں!|पहले स्तर %1 पूरा करो!|先完成第%1关！|Önce seviye %1'i bitir!|Selesaikan level %1 dulu!|Сначала пройди уровень %1!",
+        "Choose a level" to "Elige un nivel|Choisis un niveau|Wähle ein Level|Escolha um nível|اختر مستوى|لیول چنیں|स्तर चुनो|选择关卡|Bir seviye seç|Pilih level|Выбери уровень",
         "Next" to "Siguiente|Suivant|Weiter|Próximo|التالي|اگلا|अगला|下一个|Sonraki|Berikutnya|Дальше",
 
         // ---- Memory ----

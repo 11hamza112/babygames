@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
+import com.file.transfer.document.babygames.model.LevelPlan
 import com.file.transfer.document.babygames.platform.LocalSpeaker
 import com.file.transfer.document.babygames.i18n.LocalLanguage
 import com.file.transfer.document.babygames.i18n.tr
@@ -67,15 +68,21 @@ private val memoryFaces = listOf(
 
 private data class MemoryCard(val index: Int, val name: String, val emoji: String)
 
-private fun newDeck(pairs: Int): List<MemoryCard> =
-    memoryFaces.shuffled().take(pairs)
+// Faces follow a fixed shuffled order and each level continues where the previous one stopped,
+// so neighbouring levels never show the same pictures.
+private val faceOrder = LevelPlan.order(memoryFaces.size, natural = false, seed = 4242)
+
+private fun newDeck(level: Int, pairs: Int, maxPairs: Int): List<MemoryCard> {
+    val start = LevelPlan.offset(level) { LevelPlan.memoryPairs(it).coerceAtMost(maxPairs) }
+    return List(pairs) { memoryFaces[faceOrder[(start + it) % memoryFaces.size]] }
         .flatMap { listOf(it, it) }
         .shuffled()
         .mapIndexed { i, (name, emoji) -> MemoryCard(i, name, emoji) }
+}
 
 /** Classic flip-two-cards memory game; pairs scale with screen size. */
 @Composable
-fun MemoryGameScreen(onBack: () -> Unit, onWin: () -> Unit) {
+fun MemoryGameScreen(level: Int, onBack: () -> Unit, onWin: () -> Unit, onNextLevel: (() -> Unit)?) {
     val speaker = LocalSpeaker.current
     val language = LocalLanguage.current
     val haptics = LocalHapticFeedback.current
@@ -86,10 +93,11 @@ fun MemoryGameScreen(onBack: () -> Unit, onWin: () -> Unit) {
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(memoryAccent.copy(alpha = 0.25f).compositeOver(Color.White), BabyColors.Cream))),
     ) {
-        val pairs = if (min(maxWidth, maxHeight) >= 600.dp) 8 else 6
+        val maxPairs = if (min(maxWidth, maxHeight) >= 600.dp) 8 else 6
+        val pairs = LevelPlan.memoryPairs(level).coerceAtMost(maxPairs)
         val compact = maxWidth < 600.dp || maxHeight < 480.dp
         var serial by remember { mutableIntStateOf(0) }
-        val deck = remember(pairs, serial) { newDeck(pairs) }
+        val deck = remember(level, pairs, serial) { newDeck(level, pairs, maxPairs) }
         val faceUp = remember(deck) { mutableStateListOf<Int>() }
         val matched = remember(deck) { mutableStateListOf<String>() }
         var moves by remember(deck) { mutableIntStateOf(0) }
@@ -117,7 +125,7 @@ fun MemoryGameScreen(onBack: () -> Unit, onWin: () -> Unit) {
                     scope.launch {
                         delay(700)
                         won = true
-                        speaker.speak("Hooray! You found them all!")
+                        speaker.speak(trf("Level %1 complete!", language, level.toString()))
                         onWin()
                     }
                 } else {
@@ -137,7 +145,7 @@ fun MemoryGameScreen(onBack: () -> Unit, onWin: () -> Unit) {
 
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             ActivityTopBar(
-                title = "🃏 " + tr("Memory"),
+                title = "🃏 " + trf("Level %1", level.toString()),
                 color = memoryAccent,
                 compact = compact,
                 onBack = onBack,
@@ -161,6 +169,8 @@ fun MemoryGameScreen(onBack: () -> Unit, onWin: () -> Unit) {
             accent = memoryAccent,
             onReplay = { serial++ },
             onHome = onBack,
+            onNext = onNextLevel,
+            homeLabel = "Levels",
         )
     }
 }
