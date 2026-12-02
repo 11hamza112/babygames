@@ -76,6 +76,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.file.transfer.document.babygames.model.ShapeType
 import com.file.transfer.document.babygames.platform.LocalSpeaker
+import com.file.transfer.document.babygames.i18n.LocalLanguage
+import com.file.transfer.document.babygames.i18n.tr
+import com.file.transfer.document.babygames.i18n.trf
 import com.file.transfer.document.babygames.ui.components.RoundIconButton
 import com.file.transfer.document.babygames.ui.components.shapePath
 import com.file.transfer.document.babygames.ui.theme.BabyColors
@@ -137,6 +140,7 @@ private val brushSizes = listOf(0.012f, 0.025f, 0.045f)
 @Composable
 fun DrawScreen(modifier: Modifier = Modifier) {
     val speaker = LocalSpeaker.current
+    val language = LocalLanguage.current
     val marks = remember { mutableStateListOf<Mark>() }
     var current by remember { mutableStateOf<Mark.Line?>(null) }
     var tool by rememberSaveable { mutableStateOf(Tool.Brush) }
@@ -199,7 +203,7 @@ fun DrawScreen(modifier: Modifier = Modifier) {
                 onSelect = {
                     guideIndex = it
                     val g = guides[it]
-                    speaker.speak(if (g is Guide.None) "Free drawing" else "Trace the ${g.label}")
+                    speaker.speak(if (g is Guide.None) "Free drawing" else trf("Trace the %1", language, tr(g.label, language)))
                 },
             )
             val paper: @Composable (Modifier) -> Unit = { mod ->
@@ -240,7 +244,7 @@ private fun DrawHeader(compact: Boolean, canUndo: Boolean, onUndo: () -> Unit, o
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "🎨 Art Studio",
+            "🎨 " + tr("Art Studio"),
             modifier = Modifier.weight(1f),
             color = BabyColors.Bubblegum.darken(0.25f),
             fontSize = if (compact) 24.sp else 32.sp,
@@ -281,7 +285,7 @@ private fun GuidePicker(selected: Int, onSelect: (Int) -> Unit) {
                     }
 
                     else -> Text(
-                        if (g is Guide.None) "✏️ Free" else g.label,
+                        if (g is Guide.None) "✏️ " + tr("Free") else g.label,
                         color = if (on) Color.White else BabyColors.Ink,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Black,

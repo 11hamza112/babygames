@@ -29,7 +29,15 @@ import com.file.transfer.document.babygames.model.GameCategory
 import com.file.transfer.document.babygames.platform.LocalSpeaker
 import com.file.transfer.document.babygames.platform.PlatformBackHandler
 import com.file.transfer.document.babygames.platform.Speaker
-import com.file.transfer.document.babygames.platform.rememberPlatformSpeaker
+import com.file.transfer.document.babygames.platform.rememberKeyValueStore
+import com.file.transfer.document.babygames.platform.rememberTtsEngine
+import com.file.transfer.document.babygames.i18n.AppLanguage
+import com.file.transfer.document.babygames.i18n.LocalLanguage
+import com.file.transfer.document.babygames.i18n.tr
+import com.file.transfer.document.babygames.ui.start.LanguageScreen
+import com.file.transfer.document.babygames.ui.start.SplashScreen
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import com.file.transfer.document.babygames.ui.components.BabyBottomBar
 import com.file.transfer.document.babygames.ui.components.MainTab
 import com.file.transfer.document.babygames.ui.draw.DrawScreen
@@ -42,16 +50,37 @@ import com.file.transfer.document.babygames.ui.home.dragGameId
 import com.file.transfer.document.babygames.ui.reels.ReelsScreen
 import com.file.transfer.document.babygames.ui.theme.BabyTheme
 
+private const val KEY_LANGUAGE = "language"
+private const val KEY_SOUND = "sound"
+
 @Composable
 @Preview
 fun App() {
     BabyTheme {
-        val platformSpeaker = rememberPlatformSpeaker()
-        var soundOn by rememberSaveable { mutableStateOf(true) }
+        val tts = rememberTtsEngine()
+        val store = rememberKeyValueStore()
+        var soundOn by rememberSaveable { mutableStateOf(store.getString(KEY_SOUND) != "off") }
+        var languageCode by rememberSaveable { mutableStateOf(store.getString(KEY_LANGUAGE)) }
+        val language = AppLanguage.fromCode(languageCode) ?: AppLanguage.English
         val soundOnState = rememberUpdatedState(soundOn)
-        val speaker = remember(platformSpeaker) {
-            Speaker { text -> if (soundOnState.value) platformSpeaker.speak(text) }
+        val languageState = rememberUpdatedState(language)
+        val speaker = remember(tts) {
+            object : Speaker {
+                override fun speak(text: String) {
+                    val lang = languageState.value
+                    if (soundOnState.value) tts.speak(tr(text, lang), lang.ttsTag)
+                }
+
+                override fun speakEnglish(text: String) {
+                    if (soundOnState.value) tts.speak(text, AppLanguage.English.ttsTag)
+                }
+            }
         }
+
+        // Splash on every cold start, then the language picker the very first time.
+        var splashDone by rememberSaveable { mutableStateOf(false) }
+        var choosingLanguage by rememberSaveable { mutableStateOf(false) }
+        val firstRun = languageCode == null
 
         // Stars earned per game id (one per completed round / win) for this session.
         val stars = remember { mutableStateMapOf<String, Int>() }
@@ -64,12 +93,44 @@ fun App() {
             stars[id] = (stars[id] ?: 0) + 1
         }
 
-        PlatformBackHandler(enabled = activity != null || tab != MainTab.Games) {
-            if (activity != null) activity = null else tabName = MainTab.Games.name
+        PlatformBackHandler(enabled = splashDone && !firstRun && (choosingLanguage || activity != null || tab != MainTab.Games)) {
+            when {
+                choosingLanguage -> choosingLanguage = false
+                activity != null -> activity = null
+                else -> tabName = MainTab.Games.name
+            }
         }
 
-        CompositionLocalProvider(LocalSpeaker provides speaker) {
-            AnimatedContent(
+        CompositionLocalProvider(
+            LocalSpeaker provides speaker,
+            LocalLanguage provides language,
+            LocalLayoutDirection provides if (language.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+        ) {
+            if (!splashDone) {
+                SplashScreen(onFinished = { splashDone = true })
+            } else if (firstRun || choosingLanguage) {
+                // First run previews English until the child picks something.
+                var preview by remember { mutableStateOf(language) }
+                CompositionLocalProvider(
+                    LocalLanguage provides preview,
+                    LocalLayoutDirection provides if (preview.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                ) {
+                    LanguageScreen(
+                        selected = preview,
+                        firstRun = firstRun,
+                        onPick = {
+                            preview = it
+                            if (soundOn) tts.speak(it.hello, it.ttsTag)
+                        },
+                        onConfirm = {
+                            store.putString(KEY_LANGUAGE, preview.code)
+                            languageCode = preview.code
+                            choosingLanguage = false
+                        },
+                        onBack = { choosingLanguage = false },
+                    )
+                }
+            } else AnimatedContent(
                 targetState = activity,
                 transitionSpec = {
                     if (targetState != null) {
@@ -94,11 +155,13 @@ fun App() {
                         soundOn = soundOn,
                         onToggleSound = {
                             soundOn = !soundOn
-                            if (soundOn) platformSpeaker.speak("Sound on")
+                            store.putString(KEY_SOUND, if (soundOn) "on" else "off")
+                            if (soundOn) tts.speak(tr("Sound on", language), language.ttsTag)
                         },
                         onOpen = { id ->
                             activity = id
                         },
+                        onLanguage = { choosingLanguage = true },
                     )
 
                     open == MiniGame.Memory.id -> MemoryGameScreen(onBack = close, onWin = { award(open) })
@@ -130,6 +193,7 @@ private fun MainTabs(
     soundOn: Boolean,
     onToggleSound: () -> Unit,
     onOpen: (String) -> Unit,
+    onLanguage: () -> Unit,
 ) {
     val speaker = LocalSpeaker.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -142,6 +206,7 @@ private fun MainTabs(
                             stars = stars,
                             soundOn = soundOn,
                             onToggleSound = onToggleSound,
+                            onLanguage = onLanguage,
                             onOpen = { id ->
                                 val title = MiniGame.entries.firstOrNull { it.id == id }?.title
                                     ?: GameCategory.entries.firstOrNull { dragGameId(it) == id }?.title

@@ -57,6 +57,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.file.transfer.document.babygames.model.GameCategory
+import com.file.transfer.document.babygames.i18n.LocalLanguage
+import com.file.transfer.document.babygames.i18n.tr
 import com.file.transfer.document.babygames.ui.components.BouncingEmoji
 import com.file.transfer.document.babygames.ui.components.EmojiText
 import com.file.transfer.document.babygames.ui.components.FloatingBubbles
@@ -70,6 +72,7 @@ fun HomeScreen(
     stars: Map<String, Int>,
     soundOn: Boolean,
     onToggleSound: () -> Unit,
+    onLanguage: () -> Unit,
     onOpen: (String) -> Unit,
 ) {
     Box(
@@ -98,6 +101,7 @@ fun HomeScreen(
                     compact = compact || short,
                     soundOn = soundOn,
                     onToggleSound = onToggleSound,
+                    onLanguage = onLanguage,
                     modifier = Modifier.padding(horizontal = sidePadding, vertical = if (short) 6.dp else 12.dp),
                 )
                 LazyVerticalGrid(
@@ -107,7 +111,7 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(gap),
                     verticalArrangement = Arrangement.spacedBy(gap),
                 ) {
-                    item(key = "h-fun", span = { GridItemSpan(maxLineSpan) }) { SectionTitle("🌟 Fun Games", compact) }
+                    item(key = "h-fun", span = { GridItemSpan(maxLineSpan) }) { SectionTitle("🌟 " + tr("Fun Games"), compact) }
                     itemsIndexed(MiniGame.entries, key = { _, g -> g.id }) { index, game ->
                         GameCard(
                             title = game.title,
@@ -119,7 +123,7 @@ fun HomeScreen(
                             onClick = { onOpen(game.id) },
                         )
                     }
-                    item(key = "h-drag", span = { GridItemSpan(maxLineSpan) }) { SectionTitle("🧩 Drag & Match", compact) }
+                    item(key = "h-drag", span = { GridItemSpan(maxLineSpan) }) { SectionTitle("🧩 " + tr("Drag & Match"), compact) }
                     itemsIndexed(GameCategory.entries, key = { _, c -> c.name }) { index, category ->
                         GameCard(
                             title = category.title,
@@ -142,6 +146,7 @@ private fun HomeHeader(
     compact: Boolean,
     soundOn: Boolean,
     onToggleSound: () -> Unit,
+    onLanguage: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -149,7 +154,7 @@ private fun HomeHeader(
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             val title = buildAnnotatedString {
-                "Baby Games".forEachIndexed { i, ch ->
+                tr("Baby Games").forEachIndexed { i, ch ->
                     withStyle(SpanStyle(color = BabyColors.playful[i % BabyColors.playful.size].darken(0.05f))) {
                         append(ch)
                     }
@@ -164,7 +169,7 @@ private fun HomeHeader(
                 style = TextStyle(shadow = Shadow(Color.White, Offset(0f, 5f), 0f)),
             )
             Text(
-                text = "Let's play and learn! 🎈",
+                text = "${tr("Let's play and learn!")} 🎈",
                 color = BabyColors.InkSoft,
                 fontSize = if (compact) 16.sp else 22.sp,
                 fontWeight = FontWeight.Bold,
@@ -172,6 +177,10 @@ private fun HomeHeader(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        RoundIconButton(onClick = onLanguage, dim = if (compact) 52.dp else 64.dp) {
+            Text(LocalLanguage.current.flag, fontSize = if (compact) 24.sp else 30.sp)
+        }
+        Spacer(Modifier.width(10.dp))
         RoundIconButton(onClick = onToggleSound, dim = if (compact) 52.dp else 64.dp) {
             Text(if (soundOn) "🔊" else "🔇", fontSize = if (compact) 24.sp else 30.sp)
         }
@@ -237,7 +246,7 @@ private fun GameCard(
                 modifier = Modifier.graphicsLayer { translationY = -bounce * (w * 0.05f).toPx() },
             )
             Text(
-                text = title,
+                text = tr(title),
                 color = Color.White,
                 fontSize = (w * 0.13f).asTextSize(),
                 fontWeight = FontWeight.Black,

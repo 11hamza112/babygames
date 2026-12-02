@@ -77,6 +77,11 @@ import com.file.transfer.document.babygames.model.Round
 import com.file.transfer.document.babygames.model.RoundGenerator
 import com.file.transfer.document.babygames.model.Visual
 import com.file.transfer.document.babygames.platform.LocalSpeaker
+import com.file.transfer.document.babygames.platform.Speaker
+import com.file.transfer.document.babygames.i18n.AppLanguage
+import com.file.transfer.document.babygames.i18n.LocalLanguage
+import com.file.transfer.document.babygames.i18n.tr
+import com.file.transfer.document.babygames.i18n.trf
 import com.file.transfer.document.babygames.ui.components.BabyButton
 import com.file.transfer.document.babygames.ui.components.BackChevron
 import com.file.transfer.document.babygames.ui.components.BouncingEmoji
@@ -104,6 +109,7 @@ fun GameScreen(
     onRoundComplete: () -> Unit,
 ) {
     val speaker = LocalSpeaker.current
+    val language = LocalLanguage.current
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val hitSlop = with(LocalDensity.current) { 16.dp.toPx() }
@@ -149,7 +155,7 @@ fun GameScreen(
             }
             matched.add(pair.id)
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            speaker.speak(pair.speech)
+            speaker.say(pair, language)
             if (matched.size == round.targets.size) {
                 scope.launch {
                     delay(1100)
@@ -172,7 +178,7 @@ fun GameScreen(
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             GameTopBar(category, completedRounds, ROUNDS_PER_GAME, compact, onBack)
             InstructionBanner(
-                text = category.instruction,
+                text = tr(category.instruction),
                 compact = compact,
                 onSpeak = { speaker.speak(category.instruction) },
             )
@@ -187,7 +193,7 @@ fun GameScreen(
                     onTargetPositioned = { id, rect -> targetBounds[id] = rect },
                     onPickUp = { pair ->
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        speaker.speak(pair.speech)
+                        speaker.say(pair, language)
                     },
                     onMove = { point -> hoverId = targetAt(point) },
                     onDrop = { pair, point -> handleDrop(pair, point) },
@@ -225,7 +231,7 @@ private fun GameTopBar(
         }
         Spacer(Modifier.width(12.dp))
         Text(
-            text = "${category.emoji} ${category.title}",
+            text = "${category.emoji} ${tr(category.title)}",
             modifier = Modifier.weight(1f),
             color = category.startColor.darken(0.3f),
             fontSize = if (compact) 24.sp else 34.sp,
@@ -615,14 +621,14 @@ private fun CelebrationOverlay(
             ) {
                 BouncingEmoji(if (isFinal) "🏆" else "🎉", 84.dp)
                 Text(
-                    text = if (isFinal) "Hooray!" else praise,
+                    text = tr(if (isFinal) "Hooray!" else praise),
                     color = accent.darken(0.2f),
                     fontSize = 34.sp,
                     fontWeight = FontWeight.Black,
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    text = if (isFinal) "You finished every round!" else "Ready for the next one?",
+                    text = tr(if (isFinal) "You finished every round!" else "Ready for the next one?"),
                     color = BabyColors.InkSoft,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
@@ -632,13 +638,13 @@ private fun CelebrationOverlay(
                 PoppingStars()
                 Spacer(Modifier.height(16.dp))
                 if (isFinal) {
-                    BabyButton("Play again", BabyColors.Leaf, onReplay)
+                    BabyButton(tr("Play again"), BabyColors.Leaf, onReplay)
                     Spacer(Modifier.height(10.dp))
-                    BabyButton("Home", BabyColors.Ocean, onHome)
+                    BabyButton(tr("Home"), BabyColors.Ocean, onHome)
                 } else {
-                    BabyButton("Next  ➜", BabyColors.Leaf, onNext)
+                    BabyButton("${tr("Next")}  ➜", BabyColors.Leaf, onNext)
                     Spacer(Modifier.height(10.dp))
-                    BabyButton("Home", BabyColors.Ocean, onHome)
+                    BabyButton(tr("Home"), BabyColors.Ocean, onHome)
                 }
             }
         }
@@ -663,5 +669,14 @@ private fun PoppingStars() {
                 },
             )
         }
+    }
+}
+
+/** Speaks a matched pair in the app language; the ABC game always uses English letters. */
+private fun Speaker.say(pair: MatchPair, language: AppLanguage) {
+    when {
+        pair.id.startsWith("abc-") -> speakEnglish(pair.speech)
+        pair.parts.isNotEmpty() -> speak(trf(pair.speech, language, *pair.parts.map { tr(it, language) }.toTypedArray()))
+        else -> speak(pair.speech)
     }
 }

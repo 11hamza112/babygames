@@ -76,6 +76,7 @@ import com.file.transfer.document.babygames.model.NasaReelsApi
 import com.file.transfer.document.babygames.model.Reel
 import com.file.transfer.document.babygames.model.ReelTopic
 import com.file.transfer.document.babygames.platform.LocalSpeaker
+import com.file.transfer.document.babygames.i18n.tr
 import com.file.transfer.document.babygames.platform.ReelVideoPlayer
 import com.file.transfer.document.babygames.platform.VideoStatus
 import com.file.transfer.document.babygames.ui.components.BabyButton
@@ -128,7 +129,7 @@ private fun TopicHeader(selected: ReelTopic, onSelect: (ReelTopic) -> Unit, modi
             .padding(bottom = 14.dp),
     ) {
         Text(
-            text = "📺 Space Cartoons",
+            text = "📺 " + tr("Space Cartoons"),
             modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 6.dp),
             color = Color.White,
             fontSize = 22.sp,
@@ -142,7 +143,7 @@ private fun TopicHeader(selected: ReelTopic, onSelect: (ReelTopic) -> Unit, modi
                 val isSelected = t == selected
                 val scale by animateFloatAsState(if (isSelected) 1.06f else 1f, spring(dampingRatio = 0.5f), label = "chip")
                 Text(
-                    text = "${t.emoji} ${t.title}",
+                    text = "${t.emoji} ${tr(t.title)}",
                     modifier = Modifier
                         .graphicsLayer {
                             scaleX = scale
@@ -222,7 +223,7 @@ private fun TopicFeed(
         reels.isEmpty() && (loading || hasMore) -> FeedMessage(
             emoji = topic.emoji,
             title = "Loading cartoons…",
-            subtitle = "Getting ${topic.title.lowercase()} videos from NASA",
+            subtitle = "Getting videos from NASA",
         )
 
         reels.isEmpty() -> FeedMessage(
@@ -300,7 +301,7 @@ private fun ReelPageView(
 
     val readAloud = {
         readingAloud = true
-        speaker.speak("${reel.title}. Did you know? ${reel.fact}")
+        speaker.speakEnglish("${reel.title}. Did you know? ${reel.fact}")
     }
     val like = {
         if (!liked) heartBurst++
@@ -428,7 +429,7 @@ private fun VideoArea(
             failed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("🙈", fontSize = 64.sp)
                 Text(
-                    "This cartoon can't play.\nSwipe up for the next one!",
+                    tr("This cartoon can't play.\nSwipe up for the next one!"),
                     color = Color.White,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
@@ -438,7 +439,7 @@ private fun VideoArea(
 
             url == null || status == VideoStatus.Loading -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 BouncingEmoji(reel.topic.emoji, 72.dp)
-                Text("Loading…", color = Color.White.copy(alpha = 0.85f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(tr("Loading…"), color = Color.White.copy(alpha = 0.85f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
         }
         AnimatedVisibility(visible = paused && !failed, enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
@@ -478,7 +479,7 @@ private fun HeartPop() {
 private fun ReelInfo(reel: Reel) {
     Column {
         Text(
-            text = "${reel.topic.emoji} ${reel.topic.title}",
+            text = "${reel.topic.emoji} ${tr(reel.topic.title)}",
             modifier = Modifier
                 .background(reel.topic.color, RoundedCornerShape(50))
                 .padding(horizontal = 12.dp, vertical = 4.dp),
@@ -515,7 +516,7 @@ private fun ReelInfo(reel: Reel) {
             Text("💡", fontSize = 22.sp)
             Spacer(Modifier.width(8.dp))
             Column {
-                Text("Did you know?", color = BabyColors.Ink, fontSize = 13.sp, fontWeight = FontWeight.Black)
+                Text(tr("Did you know?"), color = BabyColors.Ink, fontSize = 13.sp, fontWeight = FontWeight.Black)
                 Text(reel.fact, color = BabyColors.Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
         }
@@ -566,7 +567,7 @@ private fun ActionButton(emoji: String, label: String, dim: Dp = 54.dp, onClick:
         ) {
             Text(emoji, fontSize = 26.sp)
         }
-        Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+        Text(tr(label), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
     }
 }
 
@@ -585,9 +586,9 @@ private fun FeedMessage(
     ) {
         BouncingEmoji(emoji, 96.dp)
         Spacer(Modifier.height(12.dp))
-        Text(title, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+        Text(tr(title), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
         Text(
-            subtitle,
+            tr(subtitle),
             color = Color.White.copy(alpha = 0.8f),
             fontSize = 16.sp,
             fontWeight = FontWeight.SemiBold,
@@ -595,7 +596,7 @@ private fun FeedMessage(
         )
         if (action != null) {
             Spacer(Modifier.height(20.dp))
-            BabyButton(action, BabyColors.Leaf, onAction)
+            BabyButton(tr(action), BabyColors.Leaf, onAction)
         }
     }
 }

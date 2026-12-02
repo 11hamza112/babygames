@@ -9,24 +9,36 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import java.util.Locale
 
-private class AndroidSpeaker(context: Context) : Speaker, TextToSpeech.OnInitListener {
+private class AndroidTts(context: Context) : TtsEngine, TextToSpeech.OnInitListener {
     @Volatile
     private var ready = false
+    private var currentTag: String? = null
+    private var pending: Pair<String, String>? = null
     private val tts = TextToSpeech(context.applicationContext, this)
 
     override fun onInit(status: Int) {
         if (status != TextToSpeech.SUCCESS) return
-        val result = tts.setLanguage(Locale.US)
-        if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-            tts.setLanguage(Locale.getDefault())
-        }
         tts.setSpeechRate(0.85f)
         tts.setPitch(1.15f)
         ready = true
+        pending?.let { (text, tag) -> speak(text, tag) }
+        pending = null
     }
 
-    override fun speak(text: String) {
-        if (ready) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "baby-games")
+    override fun speak(text: String, languageTag: String) {
+        if (!ready) {
+            pending = text to languageTag
+            return
+        }
+        if (languageTag != currentTag) {
+            val result = tts.setLanguage(Locale.forLanguageTag(languageTag))
+            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                // No voice for this language on the device: fall back to English.
+                tts.setLanguage(Locale.US)
+            }
+            currentTag = languageTag
+        }
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "baby-games")
     }
 
     fun shutdown() {
@@ -36,13 +48,27 @@ private class AndroidSpeaker(context: Context) : Speaker, TextToSpeech.OnInitLis
 }
 
 @Composable
-actual fun rememberPlatformSpeaker(): Speaker {
+actual fun rememberTtsEngine(): TtsEngine {
     val context = LocalContext.current
-    val speaker = remember { AndroidSpeaker(context) }
-    DisposableEffect(speaker) {
-        onDispose { speaker.shutdown() }
+    val engine = remember { AndroidTts(context) }
+    DisposableEffect(engine) {
+        onDispose { engine.shutdown() }
     }
-    return speaker
+    return engine
+}
+
+@Composable
+actual fun rememberKeyValueStore(): KeyValueStore {
+    val context = LocalContext.current
+    return remember {
+        val prefs = context.applicationContext.getSharedPreferences("baby_games", Context.MODE_PRIVATE)
+        object : KeyValueStore {
+            override fun getString(key: String): String? = prefs.getString(key, null)
+            override fun putString(key: String, value: String) {
+                prefs.edit().putString(key, value).apply()
+            }
+        }
+    }
 }
 
 @Composable

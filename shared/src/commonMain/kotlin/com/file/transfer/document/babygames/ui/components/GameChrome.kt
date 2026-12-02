@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.file.transfer.document.babygames.i18n.tr
 import com.file.transfer.document.babygames.ui.theme.BabyColors
 import com.file.transfer.document.babygames.ui.theme.darken
 import kotlinx.coroutines.delay
@@ -143,9 +144,9 @@ fun WinOverlay(
                     }
                 }
                 Spacer(Modifier.height(16.dp))
-                BabyButton("Play again", BabyColors.Leaf, onReplay)
+                BabyButton(tr("Play again"), BabyColors.Leaf, onReplay)
                 Spacer(Modifier.height(10.dp))
-                BabyButton("Home", BabyColors.Ocean, onHome)
+                BabyButton(tr("Home"), BabyColors.Ocean, onHome)
             }
         }
     }

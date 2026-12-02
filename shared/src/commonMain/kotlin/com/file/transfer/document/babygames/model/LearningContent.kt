@@ -111,6 +111,8 @@ data class MatchPair(
     val item: Visual,
     val target: Visual,
     val revealed: Visual,
+    /** Words substituted into a templated [speech] such as "%1 loves %2!". */
+    val parts: List<String> = emptyList(),
 )
 
 /** A single round: the same pairs in two independent orders. */
@@ -233,18 +235,18 @@ object LearningContent {
     private data class Meal(val animal: String, val animalEmoji: String, val food: String, val foodEmoji: String)
 
     private val meals = listOf(
-        Meal("Rabbit", "🐰", "carrot", "🥕"),
-        Meal("Monkey", "🐵", "banana", "🍌"),
-        Meal("Panda", "🐼", "bamboo", "🎋"),
-        Meal("Dog", "🐶", "bone", "🦴"),
-        Meal("Cat", "🐱", "fish", "🐟"),
-        Meal("Mouse", "🐭", "cheese", "🧀"),
-        Meal("Bee", "🐝", "flower", "🌻"),
-        Meal("Bear", "🐻", "honey", "🍯"),
-        Meal("Squirrel", "🐿️", "nuts", "🌰"),
-        Meal("Cow", "🐮", "grass", "🌾"),
-        Meal("Koala", "🐨", "leaves", "🌿"),
-        Meal("Chick", "🐥", "corn", "🌽"),
+        Meal("Rabbit", "🐰", "Carrot", "🥕"),
+        Meal("Monkey", "🐵", "Banana", "🍌"),
+        Meal("Panda", "🐼", "Bamboo", "🎋"),
+        Meal("Dog", "🐶", "Bone", "🦴"),
+        Meal("Cat", "🐱", "Fish", "🐟"),
+        Meal("Mouse", "🐭", "Cheese", "🧀"),
+        Meal("Bee", "🐝", "Flower", "🌻"),
+        Meal("Bear", "🐻", "Honey", "🍯"),
+        Meal("Squirrel", "🐿️", "Nuts", "🌰"),
+        Meal("Cow", "🐮", "Grass", "🌾"),
+        Meal("Koala", "🐨", "Leaves", "🌿"),
+        Meal("Chick", "🐥", "Corn", "🌽"),
     )
 
     private val glyphColors = listOf(
@@ -309,10 +311,11 @@ object LearningContent {
         GameCategory.FeedMe -> meals[index].let { m ->
             MatchPair(
                 id = "meal-${m.animal}",
-                speech = "The ${m.animal.lowercase()} loves ${m.food}!",
+                speech = "%1 loves %2!",
+                parts = listOf(m.animal, m.food),
                 item = Visual.Emoji(m.animalEmoji),
                 target = Visual.Emoji(m.foodEmoji),
-                revealed = Visual.Emoji(m.animalEmoji, label = m.food.replaceFirstChar { it.uppercase() }),
+                revealed = Visual.Emoji(m.animalEmoji, label = m.food),
             )
         }
 

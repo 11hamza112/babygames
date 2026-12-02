@@ -57,6 +57,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalDensity
 import com.file.transfer.document.babygames.platform.LocalSpeaker
+import com.file.transfer.document.babygames.i18n.LocalLanguage
+import com.file.transfer.document.babygames.i18n.tr
+import com.file.transfer.document.babygames.i18n.trf
 import com.file.transfer.document.babygames.ui.components.ActivityTopBar
 import com.file.transfer.document.babygames.ui.components.RoundIconButton
 import com.file.transfer.document.babygames.ui.components.WinOverlay
@@ -94,8 +97,8 @@ private val popColors = listOf(
 
 private fun optionsFor(mode: PopMode): List<PopOption> = when (mode) {
     // A handful of letters per game keeps the target easy to spot.
-    PopMode.Letters -> ('A'..'Z').shuffled().take(5).map { PopOption("$it", "the letter $it", null) }
-    PopMode.Numbers -> (1..9).shuffled().take(5).map { PopOption("$it", "number $it", null) }
+    PopMode.Letters -> ('A'..'Z').shuffled().take(5).map { PopOption("$it", "the letter %1", null) }
+    PopMode.Numbers -> (1..9).shuffled().take(5).map { PopOption("$it", "number %1", null) }
     PopMode.Colors -> popColors.shuffled().take(5)
 }
 
@@ -115,6 +118,7 @@ private val balloonAccent = Color(0xFFFF6B6B)
 @Composable
 fun BalloonPopScreen(onBack: () -> Unit, onWin: () -> Unit) {
     val speaker = LocalSpeaker.current
+    val language = LocalLanguage.current
     val haptics = LocalHapticFeedback.current
     var modeName by rememberSaveable { mutableStateOf(PopMode.Letters.name) }
     val mode = PopMode.valueOf(modeName)
@@ -138,7 +142,8 @@ fun BalloonPopScreen(onBack: () -> Unit, onWin: () -> Unit) {
             val wobbles = remember { mutableStateMapOf<Long, Long>() }
             var now by remember { mutableLongStateOf(0L) }
 
-            fun prompt() = speaker.speak("Pop ${target.speech}!")
+            fun said(o: PopOption) = if (o.label.isEmpty()) tr(o.speech, language) else trf(o.speech, language, o.label)
+            fun prompt() = speaker.speak(trf("Pop %1!", language, said(target)))
 
             LaunchedEffect(Unit) {
                 delay(400)
@@ -195,12 +200,12 @@ fun BalloonPopScreen(onBack: () -> Unit, onWin: () -> Unit) {
                     } else {
                         val next = if (options.size > 1 && Random.nextFloat() < 0.6f) options.filter { it != target }.random() else target
                         target = next
-                        speaker.speak("Pop! Now pop ${next.speech}!")
+                        speaker.speak(trf("Pop! Now pop %1!", language, said(next)))
                     }
                 } else {
                     wobbles[b.id] = now
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    speaker.speak("That's ${b.option.speech}. Find ${target.speech}!")
+                    speaker.speak(trf("That's %1. Find %2!", language, said(b.option), said(target)))
                 }
             }
 
@@ -225,7 +230,7 @@ fun BalloonPopScreen(onBack: () -> Unit, onWin: () -> Unit) {
 
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 ActivityTopBar(
-                    title = "🎈 Balloon Pop",
+                    title = "🎈 " + tr("Balloon Pop"),
                     color = balloonAccent,
                     compact = compact,
                     onBack = onBack,
@@ -247,8 +252,8 @@ fun BalloonPopScreen(onBack: () -> Unit, onWin: () -> Unit) {
 
             WinOverlay(
                 visible = won,
-                title = "Pop-tastic!",
-                subtitle = "You popped $POP_GOAL balloons!",
+                title = tr("Pop-tastic!"),
+                subtitle = trf("You popped %1 balloons!", POP_GOAL.toString()),
                 accent = balloonAccent,
                 onReplay = { serial++ },
                 onHome = onBack,
@@ -268,7 +273,7 @@ private fun TargetBanner(target: PopOption, compact: Boolean, onSpeak: () -> Uni
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                "Pop",
+                tr("Pop"),
                 color = BabyColors.Ink,
                 fontSize = if (compact) 22.sp else 30.sp,
                 fontWeight = FontWeight.Black,
@@ -288,7 +293,7 @@ private fun TargetBanner(target: PopOption, compact: Boolean, onSpeak: () -> Uni
             if (target.color != null) {
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    target.speech,
+                    tr(target.speech),
                     color = target.color.darken(0.25f),
                     fontSize = if (compact) 22.sp else 30.sp,
                     fontWeight = FontWeight.Black,
@@ -315,7 +320,7 @@ private fun ModePicker(selected: PopMode, onSelect: (PopMode) -> Unit, modifier:
         PopMode.entries.forEach { m ->
             val on = m == selected
             Text(
-                "${m.emoji} ${m.title}",
+                "${m.emoji} ${tr(m.title)}",
                 modifier = Modifier
                     .background(if (on) balloonAccent else Color.Transparent, RoundedCornerShape(50))
                     .clickable(remember { MutableInteractionSource() }, indication = null) { onSelect(m) }

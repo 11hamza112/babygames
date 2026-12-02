@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.file.transfer.document.babygames.i18n.tr
 import com.file.transfer.document.babygames.ui.theme.BabyColors
 
 enum class MainTab(val emoji: String, val label: String, val color: Color) {
@@ -94,7 +95,7 @@ private fun TabItem(tab: MainTab, selected: Boolean, short: Boolean, modifier: M
             )
         }
         val label: @Composable () -> Unit = {
-            Text(tab.label, color = textColor, fontSize = if (short) 15.sp else 13.sp, fontWeight = FontWeight.Black, maxLines = 1)
+            Text(tr(tab.label), color = textColor, fontSize = if (short) 15.sp else 13.sp, fontWeight = FontWeight.Black, maxLines = 1)
         }
         if (short) {
             Row(verticalAlignment = Alignment.CenterVertically) {

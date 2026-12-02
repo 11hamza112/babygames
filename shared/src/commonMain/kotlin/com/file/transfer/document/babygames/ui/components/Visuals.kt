@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
+import com.file.transfer.document.babygames.i18n.tr
 import com.file.transfer.document.babygames.model.ShapeType
 import com.file.transfer.document.babygames.model.Visual
 import com.file.transfer.document.babygames.ui.theme.BabyColors
@@ -90,10 +91,11 @@ fun Modifier.silhouette(color: Color): Modifier = this
 
 @Composable
 private fun VisualLabel(text: String, dim: Dp, color: Color = BabyColors.Ink) {
+    val label = tr(text)
     Text(
-        text = text,
+        text = label,
         color = color,
-        fontSize = (dim * minOf(0.14f, 1.3f / (text.length + 1))).asTextSize(),
+        fontSize = (dim * minOf(0.14f, 1.3f / (label.length + 1))).asTextSize(),
         fontWeight = FontWeight.ExtraBold,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,

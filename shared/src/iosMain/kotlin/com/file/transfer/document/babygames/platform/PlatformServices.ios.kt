@@ -6,22 +6,34 @@ import platform.AVFAudio.AVSpeechBoundary
 import platform.AVFAudio.AVSpeechSynthesisVoice
 import platform.AVFAudio.AVSpeechSynthesizer
 import platform.AVFAudio.AVSpeechUtterance
+import platform.Foundation.NSUserDefaults
 
-private class IosSpeaker : Speaker {
+private class IosTts : TtsEngine {
     private val synthesizer = AVSpeechSynthesizer()
 
-    override fun speak(text: String) {
+    override fun speak(text: String, languageTag: String) {
         synthesizer.stopSpeakingAtBoundary(AVSpeechBoundary.AVSpeechBoundaryImmediate)
         val utterance = AVSpeechUtterance(string = text)
         utterance.rate = 0.42f
         utterance.pitchMultiplier = 1.15f
-        utterance.voice = AVSpeechSynthesisVoice.voiceWithLanguage("en-US")
+        utterance.voice = AVSpeechSynthesisVoice.voiceWithLanguage(languageTag)
+            ?: AVSpeechSynthesisVoice.voiceWithLanguage(languageTag.substringBefore('-'))
+            ?: AVSpeechSynthesisVoice.voiceWithLanguage("en-US")
         synthesizer.speakUtterance(utterance)
     }
 }
 
 @Composable
-actual fun rememberPlatformSpeaker(): Speaker = remember { IosSpeaker() }
+actual fun rememberTtsEngine(): TtsEngine = remember { IosTts() }
+
+@Composable
+actual fun rememberKeyValueStore(): KeyValueStore = remember {
+    object : KeyValueStore {
+        private val defaults = NSUserDefaults.standardUserDefaults
+        override fun getString(key: String): String? = defaults.stringForKey(key)
+        override fun putString(key: String, value: String) = defaults.setObject(value, forKey = key)
+    }
+}
 
 @Composable
 actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {

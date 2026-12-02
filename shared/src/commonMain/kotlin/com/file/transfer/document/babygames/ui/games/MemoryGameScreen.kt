@@ -43,6 +43,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.file.transfer.document.babygames.platform.LocalSpeaker
+import com.file.transfer.document.babygames.i18n.LocalLanguage
+import com.file.transfer.document.babygames.i18n.tr
+import com.file.transfer.document.babygames.i18n.trf
 import com.file.transfer.document.babygames.ui.components.ActivityTopBar
 import com.file.transfer.document.babygames.ui.components.EmojiText
 import com.file.transfer.document.babygames.ui.components.FloatingBubbles
@@ -57,7 +60,7 @@ private val memoryAccent = Color(0xFF9B5DE5)
 
 private val memoryFaces = listOf(
     "Lion" to "🦁", "Panda" to "🐼", "Frog" to "🐸", "Unicorn" to "🦄", "Octopus" to "🐙", "Owl" to "🦉",
-    "Puppy" to "🐶", "Kitty" to "🐱", "Strawberry" to "🍓", "Watermelon" to "🍉", "Rocket" to "🚀",
+    "Dog" to "🐶", "Cat" to "🐱", "Strawberry" to "🍓", "Watermelon" to "🍉", "Rocket" to "🚀",
     "Rainbow" to "🌈", "Sun" to "🌞", "Car" to "🚗", "Balloon" to "🎈", "Ice cream" to "🍦",
     "Turtle" to "🐢", "Butterfly" to "🦋", "Dinosaur" to "🦕", "Whale" to "🐳",
 )
@@ -74,6 +77,7 @@ private fun newDeck(pairs: Int): List<MemoryCard> =
 @Composable
 fun MemoryGameScreen(onBack: () -> Unit, onWin: () -> Unit) {
     val speaker = LocalSpeaker.current
+    val language = LocalLanguage.current
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
 
@@ -117,7 +121,7 @@ fun MemoryGameScreen(onBack: () -> Unit, onWin: () -> Unit) {
                         onWin()
                     }
                 } else {
-                    speaker.speak("Yay! Two ${a.name}s!")
+                    speaker.speak(trf("Yay! Two %1!", language, tr(a.name, language)))
                 }
             } else {
                 busy = true
@@ -133,7 +137,7 @@ fun MemoryGameScreen(onBack: () -> Unit, onWin: () -> Unit) {
 
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             ActivityTopBar(
-                title = "🃏 Memory",
+                title = "🃏 " + tr("Memory"),
                 color = memoryAccent,
                 compact = compact,
                 onBack = onBack,
@@ -152,8 +156,8 @@ fun MemoryGameScreen(onBack: () -> Unit, onWin: () -> Unit) {
 
         WinOverlay(
             visible = won,
-            title = "Great memory!",
-            subtitle = "You found all $pairs pairs in $moves tries",
+            title = tr("Great memory!"),
+            subtitle = trf("You found all %1 pairs in %2 tries", pairs.toString(), moves.toString()),
             accent = memoryAccent,
             onReplay = { serial++ },
             onHome = onBack,
