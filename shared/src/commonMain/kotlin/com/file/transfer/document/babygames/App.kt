@@ -26,6 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.file.transfer.document.babygames.model.GameCategory
+import com.file.transfer.document.babygames.model.CartoonChannel
+import com.file.transfer.document.babygames.model.CartoonRepository
+import com.file.transfer.document.babygames.platform.rememberVideoPreloader
+import kotlinx.coroutines.launch
 import com.file.transfer.document.babygames.platform.LocalSpeaker
 import com.file.transfer.document.babygames.platform.PlatformBackHandler
 import com.file.transfer.document.babygames.platform.Speaker
@@ -73,6 +77,18 @@ fun App() {
 
                 override fun speakEnglish(text: String) {
                     if (soundOnState.value) tts.speak(text, AppLanguage.English.ttsTag)
+                }
+            }
+        }
+
+        // Warm the cartoon feed while the splash plays: first page of every channel plus
+        // the first two videos of each, so the Cartoons tab opens instantly.
+        val preloader = rememberVideoPreloader()
+        LaunchedEffect(Unit) {
+            CartoonChannel.entries.forEach { channel ->
+                launch {
+                    runCatching { CartoonRepository.page(channel, 1) }.getOrNull()
+                        ?.reels?.take(2)?.forEach { preloader.preload(it.videoUrl) }
                 }
             }
         }
@@ -198,6 +214,8 @@ private fun MainTabs(
     val speaker = LocalSpeaker.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val short = maxHeight < 480.dp
+        var reelsFullscreen by remember { mutableStateOf(false) }
+        LaunchedEffect(tab) { if (tab != MainTab.Cartoons) reelsFullscreen = false }
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 Crossfade(targetState = tab, label = "tab") { current ->
@@ -215,12 +233,15 @@ private fun MainTabs(
                             },
                         )
 
-                        MainTab.Cartoons -> ReelsScreen()
+                        MainTab.Cartoons -> ReelsScreen(
+                            fullscreen = reelsFullscreen,
+                            onFullscreenChange = { reelsFullscreen = it },
+                        )
                         MainTab.Draw -> DrawScreen()
                     }
                 }
             }
-            BabyBottomBar(selected = tab, onSelect = onTab, short = short)
+            if (!reelsFullscreen) BabyBottomBar(selected = tab, onSelect = onTab, short = short)
         }
     }
 }

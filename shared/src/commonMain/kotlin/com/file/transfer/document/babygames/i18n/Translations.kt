@@ -125,6 +125,15 @@ internal object Translations {
         "Muted" to "Silencio|Muet|Stumm|Mudo|صامت|خاموش|मौन|静音|Sessiz|Senyap|Без звука",
         "Read" to "Leer|Lire|Vorlesen|Ler|اقرأ|پڑھیں|पढ़ो|朗读|Oku|Baca|Читать",
 
+        "Funny Friends" to "Amigos divertidos|Amis rigolos|Lustige Freunde|Amigos divertidos|أصدقاء مضحكون|مزے دار دوست|मज़ेदार दोस्त|搞笑朋友|Komik arkadaşlar|Teman lucu|Весёлые друзья",
+        "Popeye" to "Popeye|Popeye|Popeye|Popeye|باباي|پوپائے|पॉपाय|大力水手|Temel Reis|Popeye|Попай",
+        "Fairy Tales" to "Cuentos de hadas|Contes de fées|Märchen|Contos de fadas|حكايات خيالية|پریوں کی کہانیاں|परी कथाएँ|童话故事|Masallar|Dongeng|Сказки",
+        "Superheroes" to "Superhéroes|Super-héros|Superhelden|Super-heróis|أبطال خارقون|سپر ہیروز|सुपरहीरो|超级英雄|Süper kahramanlar|Pahlawan super|Супергерои",
+        "Holidays" to "Fiestas|Fêtes|Feiertage|Festas|الأعياد|تہوار|त्योहार|节日|Bayramlar|Liburan|Праздники",
+        "Safety" to "Seguridad|Sécurité|Sicherheit|Segurança|السلامة|حفاظت|सुरक्षा|安全|Güvenlik|Keselamatan|Безопасность",
+        "Space" to "Espacio|Espace|Weltraum|Espaço|الفضاء|خلا|अंतरिक्ष|太空|Uzay|Luar angkasa|Космос",
+        "Full screen" to "Pantalla completa|Plein écran|Vollbild|Tela cheia|ملء الشاشة|پوری اسکرین|पूरी स्क्रीन|全屏|Tam ekran|Layar penuh|Весь экран",
+
         // ---- Colors ----
         "Red" to "Rojo|Rouge|Rot|Vermelho|أحمر|سرخ|लाल|红色|Kırmızı|Merah|Красный",
         "Orange" to "Naranja|Orange|Orange|Laranja|برتقالي|نارنجی|नारंगी|橙色|Turuncu|Oranye|Оранжевый",

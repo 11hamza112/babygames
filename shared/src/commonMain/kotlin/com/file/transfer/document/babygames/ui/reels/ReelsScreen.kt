@@ -29,8 +29,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
@@ -49,7 +49,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -72,13 +71,16 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
-import com.file.transfer.document.babygames.model.NasaReelsApi
-import com.file.transfer.document.babygames.model.Reel
-import com.file.transfer.document.babygames.model.ReelTopic
-import com.file.transfer.document.babygames.platform.LocalSpeaker
 import com.file.transfer.document.babygames.i18n.tr
+import com.file.transfer.document.babygames.model.CartoonChannel
+import com.file.transfer.document.babygames.model.CartoonRepository
+import com.file.transfer.document.babygames.model.Reel
+import com.file.transfer.document.babygames.platform.FullscreenEffect
+import com.file.transfer.document.babygames.platform.LocalSpeaker
+import com.file.transfer.document.babygames.platform.PlatformBackHandler
 import com.file.transfer.document.babygames.platform.ReelVideoPlayer
 import com.file.transfer.document.babygames.platform.VideoStatus
+import com.file.transfer.document.babygames.platform.rememberVideoPreloader
 import com.file.transfer.document.babygames.ui.components.BabyButton
 import com.file.transfer.document.babygames.ui.components.BouncingEmoji
 import com.file.transfer.document.babygames.ui.theme.BabyColors
@@ -87,50 +89,65 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-private val SpaceNight = Color(0xFF14123A)
+private val Night = Color(0xFF14123A)
 
-/** TikTok-style vertical feed of short, kid-safe science cartoons from NASA. */
+/**
+ * TikTok-style vertical feed of public-domain cartoons. Pages come from [CartoonRepository],
+ * which the app warms at launch, and the next two videos are always prefetched.
+ */
 @Composable
-fun ReelsScreen(modifier: Modifier = Modifier) {
+fun ReelsScreen(
+    fullscreen: Boolean,
+    onFullscreenChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val speaker = LocalSpeaker.current
-    var topic by rememberSaveable { mutableStateOf(ReelTopic.Planets) }
+    var channelName by rememberSaveable { mutableStateOf(CartoonChannel.Funny.name) }
+    val channel = CartoonChannel.valueOf(channelName)
     var muted by rememberSaveable { mutableStateOf(false) }
     val liked = remember { mutableStateListOf<String>() }
 
-    Box(modifier.fillMaxSize().background(SpaceNight)) {
-        key(topic) {
-            TopicFeed(
-                topic = topic,
+    FullscreenEffect(fullscreen)
+    PlatformBackHandler(enabled = fullscreen) { onFullscreenChange(false) }
+
+    Box(modifier.fillMaxSize().background(if (fullscreen) Color.Black else Night)) {
+        key(channel) {
+            ChannelFeed(
+                channel = channel,
                 muted = muted,
                 liked = liked,
+                fullscreen = fullscreen,
                 onToggleMute = { muted = !muted },
+                onFullscreenChange = onFullscreenChange,
             )
         }
-        TopicHeader(
-            selected = topic,
-            onSelect = {
-                if (it != topic) {
-                    topic = it
-                    speaker.speak(it.title)
-                }
-            },
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
+        if (!fullscreen) {
+            ChannelHeader(
+                selected = channel,
+                onSelect = {
+                    if (it != channel) {
+                        channelName = it.name
+                        speaker.speak(it.title)
+                    }
+                },
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+        }
     }
 }
 
 @Composable
-private fun TopicHeader(selected: ReelTopic, onSelect: (ReelTopic) -> Unit, modifier: Modifier = Modifier) {
+private fun ChannelHeader(selected: CartoonChannel, onSelect: (CartoonChannel) -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent)))
+            .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent)))
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .padding(bottom = 14.dp),
     ) {
         Text(
-            text = "📺 " + tr("Space Cartoons"),
-            modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 6.dp),
+            text = "📺 " + tr("Cartoons"),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp),
             color = Color.White,
             fontSize = 22.sp,
             fontWeight = FontWeight.Black,
@@ -139,20 +156,20 @@ private fun TopicHeader(selected: ReelTopic, onSelect: (ReelTopic) -> Unit, modi
             contentPadding = PaddingValues(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(ReelTopic.entries, key = { it.name }) { t ->
-                val isSelected = t == selected
+            items(CartoonChannel.entries, key = { it.name }) { c ->
+                val isSelected = c == selected
                 val scale by animateFloatAsState(if (isSelected) 1.06f else 1f, spring(dampingRatio = 0.5f), label = "chip")
                 Text(
-                    text = "${t.emoji} ${tr(t.title)}",
+                    text = "${c.emoji} ${tr(c.title)}",
                     modifier = Modifier
                         .graphicsLayer {
                             scaleX = scale
                             scaleY = scale
                         }
                         .clip(RoundedCornerShape(50))
-                        .background(if (isSelected) t.color else Color.White.copy(alpha = 0.18f))
+                        .background(if (isSelected) c.color else Color.White.copy(alpha = 0.18f))
                         .border(2.dp, if (isSelected) Color.White else Color.Transparent, RoundedCornerShape(50))
-                        .clickable { onSelect(t) }
+                        .clickable { onSelect(c) }
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                     color = Color.White,
                     fontSize = 16.sp,
@@ -165,12 +182,15 @@ private fun TopicHeader(selected: ReelTopic, onSelect: (ReelTopic) -> Unit, modi
 }
 
 @Composable
-private fun TopicFeed(
-    topic: ReelTopic,
+private fun ChannelFeed(
+    channel: CartoonChannel,
     muted: Boolean,
     liked: SnapshotStateList<String>,
+    fullscreen: Boolean,
     onToggleMute: () -> Unit,
+    onFullscreenChange: (Boolean) -> Unit,
 ) {
+    val preloader = rememberVideoPreloader()
     val reels = remember { mutableStateListOf<Reel>() }
     var page by remember { mutableIntStateOf(0) }
     var hasMore by remember { mutableStateOf(true) }
@@ -185,10 +205,9 @@ private fun TopicFeed(
         loading = true
         failed = false
         try {
-            // Some pages are entirely filtered out (press events), so keep going until we add something.
             var added = 0
             while (added == 0 && hasMore) {
-                val result = NasaReelsApi.search(topic, page + 1)
+                val result = CartoonRepository.page(channel, page + 1)
                 page++
                 hasMore = result.hasMore
                 val fresh = result.reels.filter { r -> reels.none { it.id == r.id } }
@@ -204,7 +223,11 @@ private fun TopicFeed(
         }
     }
 
-    // Prefetch the next page before the child reaches the end.
+    // Keep the next two cartoons downloading, and fetch the next page before the end.
+    LaunchedEffect(pagerState.currentPage, reels.size) {
+        val current = pagerState.currentPage
+        (current + 1..current + 2).forEach { i -> reels.getOrNull(i)?.let { preloader.preload(it.videoUrl) } }
+    }
     LaunchedEffect(pagerState.currentPage, reels.size, loading, failed) {
         if (!loading && !failed && hasMore && reels.isNotEmpty() && reels.size - pagerState.currentPage <= 3) {
             request++
@@ -220,35 +243,28 @@ private fun TopicFeed(
             onAction = { request++ },
         )
 
-        reels.isEmpty() && (loading || hasMore) -> FeedMessage(
-            emoji = topic.emoji,
-            title = "Loading cartoons…",
-            subtitle = "Getting videos from NASA",
-        )
+        reels.isEmpty() && (loading || hasMore) -> FeedMessage(emoji = channel.emoji, title = "Loading cartoons…", subtitle = "")
 
-        reels.isEmpty() -> FeedMessage(
-            emoji = "🔭",
-            title = "No cartoons here yet",
-            subtitle = "Pick another topic at the top!",
-        )
+        reels.isEmpty() -> FeedMessage(emoji = "🔭", title = "No cartoons here yet", subtitle = "Pick another topic at the top!")
 
         else -> VerticalPager(
             state = pagerState,
             modifier = Modifier.fillMaxSize(),
             key = { reels[it].id },
-            beyondViewportPageCount = 0,
+            beyondViewportPageCount = 1,
         ) { index ->
             val reel = reels[index]
-            val near = abs(pagerState.currentPage - index) <= 1
             ReelPageView(
                 reel = reel,
                 active = pagerState.currentPage == index && !pagerState.isScrollInProgress,
-                loadVideo = near,
+                loadVideo = abs(pagerState.currentPage - index) <= 1,
                 muted = muted,
                 liked = reel.id in liked,
                 isLast = index == reels.lastIndex,
+                fullscreen = fullscreen,
                 onToggleLike = { if (reel.id in liked) liked.remove(reel.id) else liked.add(reel.id) },
                 onToggleMute = onToggleMute,
+                onFullscreenChange = onFullscreenChange,
                 onNext = {
                     scope.launch {
                         if (index < reels.lastIndex) pagerState.animateScrollToPage(index + 1)
@@ -267,8 +283,10 @@ private fun ReelPageView(
     muted: Boolean,
     liked: Boolean,
     isLast: Boolean,
+    fullscreen: Boolean,
     onToggleLike: () -> Unit,
     onToggleMute: () -> Unit,
+    onFullscreenChange: (Boolean) -> Unit,
     onNext: () -> Unit,
 ) {
     val speaker = LocalSpeaker.current
@@ -279,19 +297,6 @@ private fun ReelPageView(
     var heartBurst by remember { mutableIntStateOf(0) }
     var readingAloud by remember { mutableStateOf(false) }
 
-    val videoUrl by produceState<Result<String>?>(null, reel.id, loadVideo) {
-        if (loadVideo && value == null) {
-            value = try {
-                Result.success(NasaReelsApi.videoUrl(reel))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Result.failure(e)
-            }
-        }
-    }
-
-    // Starting a new reel resumes playback and stops any read-aloud.
     LaunchedEffect(active) {
         if (active) {
             paused = false
@@ -301,50 +306,56 @@ private fun ReelPageView(
 
     val readAloud = {
         readingAloud = true
-        speaker.speakEnglish("${reel.title}. Did you know? ${reel.fact}")
+        speaker.speakEnglish(reel.title)
     }
     val like = {
         if (!liked) heartBurst++
         onToggleLike()
     }
+    val video: @Composable (Modifier) -> Unit = { mod ->
+        VideoArea(
+            reel = reel,
+            url = if (loadVideo) reel.videoUrl else null,
+            status = status,
+            playing = active && !paused && resumed,
+            muted = muted || readingAloud,
+            paused = paused,
+            onStatus = { status = it },
+            onTap = { paused = !paused },
+            onDoubleTap = { if (!liked) like() },
+            heartBurst = heartBurst,
+            modifier = mod,
+        )
+    }
 
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(SpaceNight, reel.topic.color.darken(0.55f), SpaceNight))),
+            .background(
+                if (fullscreen) {
+                    Brush.verticalGradient(listOf(Color.Black, Color.Black))
+                } else {
+                    Brush.verticalGradient(listOf(Night, reel.channel.color.darken(0.6f), Night))
+                },
+            ),
     ) {
         val wide = maxWidth > maxHeight
-        val video: @Composable (Modifier) -> Unit = { mod ->
-            VideoArea(
-                reel = reel,
-                url = videoUrl?.getOrNull(),
-                lookupFailed = videoUrl?.isFailure == true,
-                status = status,
-                playing = active && !paused && resumed,
-                muted = muted || readingAloud,
-                paused = paused,
-                onStatus = { status = it },
-                onTap = { paused = !paused },
-                onDoubleTap = { if (!liked) like() },
-                heartBurst = heartBurst,
-                modifier = mod,
-            )
-        }
-        val actions: @Composable () -> Unit = {
-            ActionRail(
-                liked = liked,
-                muted = muted,
-                showNext = !isLast,
-                onLike = like,
-                onMute = onToggleMute,
-                onRead = readAloud,
-                onNext = onNext,
-            )
-        }
+        when {
+            fullscreen -> {
+                video(Modifier.fillMaxSize())
+                Row(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .safeDrawingPadding()
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ActionButton(if (muted) "🔇" else "🔊", null, dim = 48.dp, onClick = onToggleMute)
+                    ActionButton("✖️", null, dim = 48.dp) { onFullscreenChange(false) }
+                }
+            }
 
-        if (wide) {
-            // Landscape / tablet: video on the left, info panel on the right.
-            Row(
+            wide -> Row(
                 Modifier
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
@@ -363,30 +374,38 @@ private fun ReelPageView(
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         ActionButton(if (liked) "❤️" else "🤍", "Like", onClick = like)
                         ActionButton(if (muted) "🔇" else "🔊", if (muted) "Muted" else "Sound", onClick = onToggleMute)
-                        ActionButton("🗣️", "Read", onClick = readAloud)
+                        ActionButton("⛶", "Full screen") { onFullscreenChange(true) }
                         if (!isLast) ActionButton("⬇️", "Next", onClick = onNext)
                     }
                 }
             }
-        } else {
-            video(Modifier.fillMaxSize())
-            Box(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f))))
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                    .padding(start = 14.dp, end = 84.dp, top = 40.dp, bottom = 14.dp),
-            ) {
-                ReelInfo(reel)
-            }
-            Box(
-                Modifier
-                    .align(Alignment.BottomEnd)
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                    .padding(end = 10.dp, bottom = 20.dp),
-            ) {
-                actions()
+
+            else -> {
+                video(Modifier.fillMaxSize())
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f))))
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                        .padding(start = 14.dp, end = 84.dp, top = 40.dp, bottom = 16.dp),
+                ) {
+                    ReelInfo(reel)
+                }
+                Column(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                        .padding(end = 10.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    ActionButton(if (liked) "❤️" else "🤍", "Like", onClick = like)
+                    ActionButton(if (muted) "🔇" else "🔊", if (muted) "Muted" else "Sound", onClick = onToggleMute)
+                    ActionButton("⛶", "Full screen") { onFullscreenChange(true) }
+                    ActionButton("🗣️", "Read", onClick = readAloud)
+                    if (!isLast) ActionButton("⬇️", "Next", onClick = onNext)
+                }
             }
         }
     }
@@ -396,7 +415,6 @@ private fun ReelPageView(
 private fun VideoArea(
     reel: Reel,
     url: String?,
-    lookupFailed: Boolean,
     status: VideoStatus,
     playing: Boolean,
     muted: Boolean,
@@ -424,7 +442,7 @@ private fun VideoArea(
                 onStatus = onStatus,
             )
         }
-        val failed = lookupFailed || status == VideoStatus.Error
+        val failed = status == VideoStatus.Error
         when {
             failed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("🙈", fontSize = 64.sp)
@@ -438,7 +456,7 @@ private fun VideoArea(
             }
 
             url == null || status == VideoStatus.Loading -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                BouncingEmoji(reel.topic.emoji, 72.dp)
+                BouncingEmoji(reel.channel.emoji, 72.dp)
                 Text(tr("Loading…"), color = Color.White.copy(alpha = 0.85f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
         }
@@ -479,9 +497,9 @@ private fun HeartPop() {
 private fun ReelInfo(reel: Reel) {
     Column {
         Text(
-            text = "${reel.topic.emoji} ${tr(reel.topic.title)}",
+            text = "${reel.channel.emoji} ${tr(reel.channel.title)}",
             modifier = Modifier
-                .background(reel.topic.color, RoundedCornerShape(50))
+                .background(reel.channel.color, RoundedCornerShape(50))
                 .padding(horizontal = 12.dp, vertical = 4.dp),
             color = Color.White,
             fontSize = 14.sp,
@@ -506,43 +524,11 @@ private fun ReelInfo(reel: Reel) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Spacer(Modifier.height(8.dp))
-        Row(
-            Modifier
-                .background(BabyColors.Sun, RoundedCornerShape(18.dp))
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("💡", fontSize = 22.sp)
-            Spacer(Modifier.width(8.dp))
-            Column {
-                Text(tr("Did you know?"), color = BabyColors.Ink, fontSize = 13.sp, fontWeight = FontWeight.Black)
-                Text(reel.fact, color = BabyColors.Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            }
-        }
     }
 }
 
 @Composable
-private fun ActionRail(
-    liked: Boolean,
-    muted: Boolean,
-    showNext: Boolean,
-    onLike: () -> Unit,
-    onMute: () -> Unit,
-    onRead: () -> Unit,
-    onNext: () -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        ActionButton(if (liked) "❤️" else "🤍", "Like", onClick = onLike)
-        ActionButton(if (muted) "🔇" else "🔊", if (muted) "Muted" else "Sound", onClick = onMute)
-        ActionButton("🗣️", "Read", onClick = onRead)
-        if (showNext) ActionButton("⬇️", "Next", onClick = onNext)
-    }
-}
-
-@Composable
-private fun ActionButton(emoji: String, label: String, dim: Dp = 54.dp, onClick: () -> Unit) {
+private fun ActionButton(emoji: String, label: String?, dim: Dp = 52.dp, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val bump = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
@@ -565,9 +551,11 @@ private fun ActionButton(emoji: String, label: String, dim: Dp = 54.dp, onClick:
                 },
             contentAlignment = Alignment.Center,
         ) {
-            Text(emoji, fontSize = 26.sp)
+            Text(emoji, fontSize = (dim.value * 0.48f).sp, color = Color.White)
         }
-        Text(tr(label), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+        if (label != null) {
+            Text(tr(label), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        }
     }
 }
 
@@ -587,13 +575,15 @@ private fun FeedMessage(
         BouncingEmoji(emoji, 96.dp)
         Spacer(Modifier.height(12.dp))
         Text(tr(title), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
-        Text(
-            tr(subtitle),
-            color = Color.White.copy(alpha = 0.8f),
-            fontSize = 16.sp,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-        )
+        if (subtitle.isNotEmpty()) {
+            Text(
+                tr(subtitle),
+                color = Color.White.copy(alpha = 0.8f),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+            )
+        }
         if (action != null) {
             Spacer(Modifier.height(20.dp))
             BabyButton(tr(action), BabyColors.Leaf, onAction)

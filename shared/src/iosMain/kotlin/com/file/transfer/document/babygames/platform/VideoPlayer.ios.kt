@@ -30,7 +30,31 @@ import platform.CoreMedia.CMTimeMake
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSURL
+import platform.UIKit.UIApplication
 import platform.UIKit.UIColor
+import platform.UIKit.UIInterfaceOrientationMask
+import platform.UIKit.UIInterfaceOrientationMaskLandscape
+import platform.UIKit.UIInterfaceOrientationMaskPortrait
+import platform.UIKit.UIWindowScene
+import platform.UIKit.UIWindowSceneGeometryPreferencesIOS
+
+/** Players created ahead of time start buffering immediately; the reel view adopts them. */
+private object PlayerPool {
+    private const val MAX = 4
+    private val players = LinkedHashMap<String, AVPlayer>()
+
+    fun preload(url: String) {
+        if (players.containsKey(url)) return
+        val nsUrl = NSURL.URLWithString(url) ?: return
+        players[url] = AVPlayer(uRL = nsUrl)
+        while (players.size > MAX) {
+            val oldest = players.keys.first()
+            players.remove(oldest)?.replaceCurrentItemWithPlayerItem(null)
+        }
+    }
+
+    fun take(url: String): AVPlayer = players.remove(url) ?: AVPlayer(uRL = NSURL(string = url))
+}
 
 @OptIn(ExperimentalForeignApi::class)
 @Composable
@@ -45,7 +69,7 @@ actual fun ReelVideoPlayer(
     val player = remember(url) {
         // Play sound even when the ring/silent switch is on, like other video apps.
         AVAudioSession.sharedInstance().setCategory(AVAudioSessionCategoryPlayback, null)
-        AVPlayer(uRL = NSURL(string = url))
+        PlayerPool.take(url)
     }
 
     DisposableEffect(player) {
@@ -99,4 +123,21 @@ actual fun ReelVideoPlayer(
         update = { controller -> controller.player = player },
         properties = UIKitInteropProperties(isInteractive = false, isNativeAccessibilityEnabled = false),
     )
+}
+
+@Composable
+actual fun rememberVideoPreloader(): VideoPreloader = remember { VideoPreloader { url -> PlayerPool.preload(url) } }
+
+private fun requestOrientation(mask: UIInterfaceOrientationMask) {
+    val scene = UIApplication.sharedApplication.connectedScenes.firstOrNull { it is UIWindowScene } as? UIWindowScene ?: return
+    scene.keyWindow?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+    scene.requestGeometryUpdateWithPreferences(UIWindowSceneGeometryPreferencesIOS(interfaceOrientations = mask), errorHandler = null)
+}
+
+@Composable
+actual fun FullscreenEffect(enabled: Boolean) {
+    DisposableEffect(enabled) {
+        if (enabled) requestOrientation(UIInterfaceOrientationMaskLandscape)
+        onDispose { if (enabled) requestOrientation(UIInterfaceOrientationMaskPortrait) }
+    }
 }

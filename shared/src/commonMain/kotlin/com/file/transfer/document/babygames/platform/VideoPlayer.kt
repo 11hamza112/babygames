@@ -17,3 +17,15 @@ expect fun ReelVideoPlayer(
     modifier: Modifier = Modifier,
     onStatus: (VideoStatus) -> Unit = {},
 )
+
+/** Starts downloading the beginning of a video so it plays instantly when the child gets there. */
+fun interface VideoPreloader {
+    fun preload(url: String)
+}
+
+@Composable
+expect fun rememberVideoPreloader(): VideoPreloader
+
+/** While [enabled], turns the screen to landscape and hides the system bars. */
+@Composable
+expect fun FullscreenEffect(enabled: Boolean)
