@@ -25,9 +25,19 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Build iOS app (unsigned)
+      # Compile the shared Kotlin code first so compiler errors show up as readable annotations.
+      - name: Compile shared Kotlin for iOS
         run: |
           chmod +x gradlew
+          set +e
+          ./gradlew :shared:compileKotlinIosArm64 --no-daemon 2>&1 | tee kotlin.log
+          status=${PIPESTATUS[0]}
+          grep -E '^e: ' kotlin.log | head -30 | while IFS= read -r line; do echo "::error::$line"; done
+          exit $status
+
+      - name: Build iOS app (unsigned)
+        run: |
+          set -o pipefail
           xcodebuild \
             -project iosApp/iosApp.xcodeproj \
             -scheme iosApp \
@@ -38,7 +48,10 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            build
+            build 2>&1 | tee xcode.log || {
+              grep -E 'error:|^e: ' xcode.log | sort -u | head -30 | while IFS= read -r line; do echo "::error::$line"; done
+              exit 1
+            }
 
       - name: Package .ipa
         run: |
