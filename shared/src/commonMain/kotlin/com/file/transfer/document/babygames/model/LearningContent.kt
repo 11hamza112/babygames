@@ -59,6 +59,22 @@ enum class GameCategory(
         startColor = Color(0xFFFF70A6),
         endColor = Color(0xFFFF6B6B),
     ),
+    Vehicles(
+        title = "Vehicles",
+        emoji = "🚗",
+        instruction = "Drag each vehicle to its shadow",
+        voicePrompt = "Vroom! Find the vehicle shadows!",
+        startColor = Color(0xFF3D8BFF),
+        endColor = Color(0xFF9B5DE5),
+    ),
+    FeedMe(
+        title = "Feed Me",
+        emoji = "🐰",
+        instruction = "Drag each hungry animal to the food it loves",
+        voicePrompt = "The animals are hungry! Feed them!",
+        startColor = Color(0xFFFF9F1C),
+        endColor = Color(0xFF6BCB77),
+    ),
 }
 
 enum class ShapeType(val title: String) {
@@ -196,6 +212,41 @@ object LearningContent {
         Thing("Broccoli", "🥦"),
     )
 
+    private val vehicles = listOf(
+        Thing("Car", "🚗"),
+        Thing("Bus", "🚌"),
+        Thing("Fire truck", "🚒"),
+        Thing("Ambulance", "🚑"),
+        Thing("Police car", "🚓"),
+        Thing("Tractor", "🚜"),
+        Thing("Bicycle", "🚲"),
+        Thing("Motorbike", "🏍️"),
+        Thing("Airplane", "✈️"),
+        Thing("Helicopter", "🚁"),
+        Thing("Rocket", "🚀"),
+        Thing("Sailboat", "⛵"),
+        Thing("Train", "🚂"),
+        Thing("Truck", "🚚"),
+        Thing("Scooter", "🛴"),
+    )
+
+    private data class Meal(val animal: String, val animalEmoji: String, val food: String, val foodEmoji: String)
+
+    private val meals = listOf(
+        Meal("Rabbit", "🐰", "carrot", "🥕"),
+        Meal("Monkey", "🐵", "banana", "🍌"),
+        Meal("Panda", "🐼", "bamboo", "🎋"),
+        Meal("Dog", "🐶", "bone", "🦴"),
+        Meal("Cat", "🐱", "fish", "🐟"),
+        Meal("Mouse", "🐭", "cheese", "🧀"),
+        Meal("Bee", "🐝", "flower", "🌻"),
+        Meal("Bear", "🐻", "honey", "🍯"),
+        Meal("Squirrel", "🐿️", "nuts", "🌰"),
+        Meal("Cow", "🐮", "grass", "🌾"),
+        Meal("Koala", "🐨", "leaves", "🌿"),
+        Meal("Chick", "🐥", "corn", "🌽"),
+    )
+
     private val glyphColors = listOf(
         Color(0xFFFF5A5F), Color(0xFFFF9500), Color(0xFF2EB872), Color(0xFF1E7BFF),
         Color(0xFF9B5DE5), Color(0xFFFF4FA0), Color(0xFF00B3B3),
@@ -215,6 +266,8 @@ object LearningContent {
         GameCategory.Animals -> animals.size
         GameCategory.Shapes -> ShapeType.entries.size
         GameCategory.Fruits -> fruits.size
+        GameCategory.Vehicles -> vehicles.size
+        GameCategory.FeedMe -> meals.size
     }
 
     fun pair(category: GameCategory, index: Int, random: Random = Random.Default): MatchPair = when (category) {
@@ -251,6 +304,17 @@ object LearningContent {
 
         GameCategory.Animals -> shadowPair("animal", animals[index])
         GameCategory.Fruits -> shadowPair("fruit", fruits[index])
+        GameCategory.Vehicles -> shadowPair("vehicle", vehicles[index])
+
+        GameCategory.FeedMe -> meals[index].let { m ->
+            MatchPair(
+                id = "meal-${m.animal}",
+                speech = "The ${m.animal.lowercase()} loves ${m.food}!",
+                item = Visual.Emoji(m.animalEmoji),
+                target = Visual.Emoji(m.foodEmoji),
+                revealed = Visual.Emoji(m.animalEmoji, label = m.food.replaceFirstChar { it.uppercase() }),
+            )
+        }
 
         GameCategory.Shapes -> ShapeType.entries[index].let { s ->
             val color = shapeColors[index % shapeColors.size]

@@ -24,9 +24,14 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,10 +67,10 @@ import com.file.transfer.document.babygames.ui.theme.darken
 
 @Composable
 fun HomeScreen(
-    stars: Map<GameCategory, Int>,
+    stars: Map<String, Int>,
     soundOn: Boolean,
     onToggleSound: () -> Unit,
-    onOpenGame: (GameCategory) -> Unit,
+    onOpen: (String) -> Unit,
 ) {
     Box(
         Modifier
@@ -73,7 +78,11 @@ fun HomeScreen(
             .background(Brush.verticalGradient(listOf(BabyColors.SkyDeep, BabyColors.Sky, BabyColors.Cream))),
     ) {
         FloatingBubbles(Modifier.fillMaxSize())
-        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+        BoxWithConstraints(
+            Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+        ) {
             val compact = maxWidth < 600.dp
             val short = maxHeight < 480.dp
             val sidePadding = if (compact) 16.dp else 32.dp
@@ -98,12 +107,28 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(gap),
                     verticalArrangement = Arrangement.spacedBy(gap),
                 ) {
-                    itemsIndexed(GameCategory.entries, key = { _, c -> c.name }) { index, category ->
-                        CategoryCard(
-                            category = category,
-                            stars = stars[category] ?: 0,
+                    item(key = "h-fun", span = { GridItemSpan(maxLineSpan) }) { SectionTitle("🌟 Fun Games", compact) }
+                    itemsIndexed(MiniGame.entries, key = { _, g -> g.id }) { index, game ->
+                        GameCard(
+                            title = game.title,
+                            emoji = game.emoji,
+                            startColor = game.startColor,
+                            endColor = game.endColor,
+                            stars = stars[game.id] ?: 0,
                             index = index,
-                            onClick = { onOpenGame(category) },
+                            onClick = { onOpen(game.id) },
+                        )
+                    }
+                    item(key = "h-drag", span = { GridItemSpan(maxLineSpan) }) { SectionTitle("🧩 Drag & Match", compact) }
+                    itemsIndexed(GameCategory.entries, key = { _, c -> c.name }) { index, category ->
+                        GameCard(
+                            title = category.title,
+                            emoji = category.emoji,
+                            startColor = category.startColor,
+                            endColor = category.endColor,
+                            stars = stars[dragGameId(category)] ?: 0,
+                            index = index + MiniGame.entries.size,
+                            onClick = { onOpen(dragGameId(category)) },
                         )
                     }
                 }
@@ -154,8 +179,11 @@ private fun HomeHeader(
 }
 
 @Composable
-private fun CategoryCard(
-    category: GameCategory,
+private fun GameCard(
+    title: String,
+    emoji: String,
+    startColor: Color,
+    endColor: Color,
     stars: Int,
     index: Int,
     onClick: () -> Unit,
@@ -179,7 +207,7 @@ private fun CategoryCard(
             }
             .shadow(8.dp, shape)
             .clip(shape)
-            .background(Brush.linearGradient(listOf(category.startColor, category.endColor)))
+            .background(Brush.linearGradient(listOf(startColor, endColor)))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     ) {
         val w = maxWidth
@@ -204,12 +232,12 @@ private fun CategoryCard(
                 maxLines = 1,
             )
             EmojiText(
-                emoji = category.emoji,
+                emoji = emoji,
                 box = w * 0.46f,
                 modifier = Modifier.graphicsLayer { translationY = -bounce * (w * 0.05f).toPx() },
             )
             Text(
-                text = category.title,
+                text = title,
                 color = Color.White,
                 fontSize = (w * 0.13f).asTextSize(),
                 fontWeight = FontWeight.Black,
@@ -219,4 +247,23 @@ private fun CategoryCard(
             )
         }
     }
+}
+
+/** Stable ids used for navigation and the star counters. */
+fun dragGameId(category: GameCategory) = "drag:${category.name}"
+
+enum class MiniGame(val id: String, val title: String, val emoji: String, val startColor: Color, val endColor: Color) {
+    Memory("memory", "Memory", "🃏", Color(0xFF9B5DE5), Color(0xFF3D8BFF)),
+    Balloons("balloons", "Pop!", "🎈", Color(0xFFFF6B6B), Color(0xFFFF70A6)),
+}
+
+@Composable
+private fun SectionTitle(text: String, compact: Boolean) {
+    Text(
+        text = text,
+        modifier = Modifier.padding(top = 4.dp),
+        color = BabyColors.Ink,
+        fontSize = if (compact) 22.sp else 28.sp,
+        fontWeight = FontWeight.Black,
+    )
 }
