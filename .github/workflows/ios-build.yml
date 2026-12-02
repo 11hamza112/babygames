@@ -1,0 +1,52 @@
+# Builds an unsigned BabyGames.ipa on a macOS runner.
+# Download it from the run's "Artifacts" section and install it with Sideloadly,
+# which signs it with your Apple ID.
+name: iOS build
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build iOS app (unsigned)
+        run: |
+          chmod +x gradlew
+          xcodebuild \
+            -project iosApp/iosApp.xcodeproj \
+            -scheme iosApp \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/xcode \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package .ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/xcode/Build/Products/Release-iphoneos/*.app Payload/
+          zip -qry BabyGames.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BabyGames-ipa
+          path: BabyGames.ipa

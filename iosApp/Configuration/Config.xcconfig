@@ -1,0 +1,7 @@
+TEAM_ID=
+
+PRODUCT_NAME=BabyGames
+PRODUCT_BUNDLE_IDENTIFIER=com.file.transfer.document.babygames.BabyGames$(TEAM_ID)
+
+CURRENT_PROJECT_VERSION=1
+MARKETING_VERSION=1.0
