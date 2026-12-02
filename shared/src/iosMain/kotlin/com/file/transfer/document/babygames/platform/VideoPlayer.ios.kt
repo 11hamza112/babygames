@@ -130,7 +130,6 @@ actual fun rememberVideoPreloader(): VideoPreloader = remember { VideoPreloader 
 
 private fun requestOrientation(mask: UIInterfaceOrientationMask) {
     val scene = UIApplication.sharedApplication.connectedScenes.firstOrNull { it is UIWindowScene } as? UIWindowScene ?: return
-    scene.keyWindow?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
     scene.requestGeometryUpdateWithPreferences(UIWindowSceneGeometryPreferencesIOS(interfaceOrientations = mask), errorHandler = null)
 }
 
